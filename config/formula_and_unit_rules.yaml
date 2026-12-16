@@ -1,0 +1,850 @@
+{
+  "mathml_elements": {
+    "mfrac": "frac",
+    "msub": "sub",
+    "msup": "sup",
+    "msubsup": "msubsup",
+    "msqrt": "sqrt",
+    "mroot": "root",
+    "munderover": "munderover",
+    "munder": "under",
+    "mover": "over",
+    "mfenced": "mfenced",
+    "mtable": "mtable",
+    "mmultiscripts": "multiscripts"
+  },
+  "greek_unicode_map": {
+    "α": "\\alpha",
+    "Α": "A",
+    "β": "\\beta",
+    "Β": "B",
+    "γ": "\\gamma",
+    "Γ": "\\Gamma",
+    "δ": "\\delta",
+    "Δ": "\\Delta",
+    "ε": "\\epsilon",
+    "Ε": "E",
+    "ζ": "\\zeta",
+    "Ζ": "Z",
+    "η": "\\eta",
+    "Η": "H",
+    "θ": "\\theta",
+    "Θ": "\\Theta",
+    "ι": "\\iota",
+    "Ι": "I",
+    "κ": "\\kappa",
+    "Κ": "K",
+    "λ": "\\lambda",
+    "Λ": "\\Lambda",
+    "μ": "\\mu",
+    "Μ": "M",
+    "ν": "\\nu",
+    "Ν": "N",
+    "ξ": "\\xi",
+    "Ξ": "\\Xi",
+    "ο": "o",
+    "Ο": "O",
+    "π": "\\pi",
+    "Π": "\\Pi",
+    "ρ": "\\rho",
+    "Ρ": "P",
+    "σ": "\\sigma",
+    "Σ": "\\Sigma",
+    "τ": "\\tau",
+    "Τ": "T",
+    "υ": "\\upsilon",
+    "Υ": "\\Upsilon",
+    "φ": "\\phi",
+    "Φ": "\\Phi",
+    "χ": "\\chi",
+    "Χ": "X",
+    "ψ": "\\psi",
+    "Ψ": "\\Psi",
+    "ω": "\\omega",
+    "Ω": "\\Omega",
+    "ϕ": "\\varphi",
+    "ϑ": "\\vartheta",
+    "ϵ": "\\varepsilon",
+    "ϱ": "\\varrho",
+    "ς": "\\varsigma",
+    "ϖ": "\\varpi"
+  },
+  "accent_map": {
+    "ˆ": "hat",
+    "^": "hat",
+    "¯": "bar",
+    "‾": "overline",
+    "~": "tilde",
+    "˜": "tilde",
+    "→": "vec",
+    "˙": "dot",
+    "¨": "ddot"
+  },
+  "fence_defaults": [
+    "(",
+    ")",
+    ","
+  ],
+  "protected_scripts": {
+    "‡": "ddagger",
+    "ads": "text",
+    "Fe": "text"
+  },
+  "variable_definition_tiers": [
+    "explicit_in_paper",
+    "inferred_from_context",
+    "domain_background_supplement",
+    "unreported"
+  ],
+  "unit_dimensions_and_conversions": {
+    "1": {
+      "dim": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "dimensionless": {
+      "dim": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "fraction": {
+      "dim": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "rad": {
+      "dim": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "%": {
+      "dim": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "0.01",
+      "offset": "0"
+    },
+    "percent": {
+      "dim": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "0.01",
+      "offset": "0"
+    },
+    "pH": {
+      "dim": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "m": {
+      "dim": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "cm": {
+      "dim": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": ".01",
+      "offset": "0"
+    },
+    "mm": {
+      "dim": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": ".001",
+      "offset": "0"
+    },
+    "nm": {
+      "dim": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1e-9",
+      "offset": "0"
+    },
+    "kg": {
+      "dim": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "g": {
+      "dim": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": ".001",
+      "offset": "0"
+    },
+    "mg": {
+      "dim": [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1e-6",
+      "offset": "0"
+    },
+    "s": {
+      "dim": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "min": {
+      "dim": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "60",
+      "offset": "0"
+    },
+    "h": {
+      "dim": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "3600",
+      "offset": "0"
+    },
+    "A": {
+      "dim": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "mol": {
+      "dim": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "mmol": {
+      "dim": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "factor": ".001",
+      "offset": "0"
+    },
+    "K": {
+      "dim": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "degC": {
+      "dim": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "273.15"
+    },
+    "°C": {
+      "dim": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "273.15"
+    },
+    "cd": {
+      "dim": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "m^3": {
+      "dim": [
+        3,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "L": {
+      "dim": [
+        3,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": ".001",
+      "offset": "0"
+    },
+    "m^2": {
+      "dim": [
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "s^-1": {
+      "dim": [
+        0,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "1/s": {
+      "dim": [
+        0,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "Hz": {
+      "dim": [
+        0,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "min^-1": {
+      "dim": [
+        0,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1/60",
+      "offset": "0"
+    },
+    "1/min": {
+      "dim": [
+        0,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1/60",
+      "offset": "0"
+    },
+    "h^-1": {
+      "dim": [
+        0,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1/3600",
+      "offset": "0"
+    },
+    "1/h": {
+      "dim": [
+        0,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1/3600",
+      "offset": "0"
+    },
+    "J": {
+      "dim": [
+        2,
+        1,
+        -2,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "kJ": {
+      "dim": [
+        2,
+        1,
+        -2,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1000",
+      "offset": "0"
+    },
+    "J/mol": {
+      "dim": [
+        2,
+        1,
+        -2,
+        0,
+        0,
+        -1,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "kJ/mol": {
+      "dim": [
+        2,
+        1,
+        -2,
+        0,
+        0,
+        -1,
+        0
+      ],
+      "factor": "1000",
+      "offset": "0"
+    },
+    "J/(mol*K)": {
+      "dim": [
+        2,
+        1,
+        -2,
+        0,
+        -1,
+        -1,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "J/mol/K": {
+      "dim": [
+        2,
+        1,
+        -2,
+        0,
+        -1,
+        -1,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "J/K": {
+      "dim": [
+        2,
+        1,
+        -2,
+        0,
+        -1,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "g/L": {
+      "dim": [
+        -3,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "kg/m^3": {
+      "dim": [
+        -3,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "mg/L": {
+      "dim": [
+        -3,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": ".001",
+      "offset": "0"
+    },
+    "mmol/L": {
+      "dim": [
+        -3,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "mol/m^3": {
+      "dim": [
+        -3,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "mM": {
+      "dim": [
+        -3,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "mol/L": {
+      "dim": [
+        -3,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "factor": "1000",
+      "offset": "0"
+    },
+    "M": {
+      "dim": [
+        -3,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "factor": "1000",
+      "offset": "0"
+    },
+    "Pa": {
+      "dim": [
+        -1,
+        1,
+        -2,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "kPa": {
+      "dim": [
+        -1,
+        1,
+        -2,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1000",
+      "offset": "0"
+    },
+    "bar": {
+      "dim": [
+        -1,
+        1,
+        -2,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "100000",
+      "offset": "0"
+    },
+    "V": {
+      "dim": [
+        2,
+        1,
+        -3,
+        -1,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "W": {
+      "dim": [
+        2,
+        1,
+        -3,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "N": {
+      "dim": [
+        1,
+        1,
+        -2,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    },
+    "m/s": {
+      "dim": [
+        1,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "factor": "1",
+      "offset": "0"
+    }
+  },
+  "temperature_delta": true,
+  "missing_mw": "unconvertible_missing_mw",
+  "numerical_audit_tolerances": {
+    "default_rel_tol": 0.0001,
+    "tamper_abs_tol": 1e-09,
+    "order_of_magnitude_alert_log10": 0.5
+  },
+  "missing_branch_rules": {
+    "abstain_status": "insufficient_evidence",
+    "require_partial_status": true,
+    "forbid_back_derivation": true,
+    "forbid_zero_fill": true
+  },
+  "claims_categories": [
+    "mathml_hierarchy_preservation",
+    "source_paragraph_formula_grounding",
+    "variable_tiers_and_derivation_dag",
+    "numerical_and_dimensional_verification",
+    "missing_branch_and_abstention",
+    "conservation_and_boundaries"
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "clause_split_abbreviations": [
+    "cf",
+    "Fig",
+    "Figs",
+    "Eq",
+    "Eqs",
+    "Tab",
+    "No",
+    "Dr",
+    "e.g",
+    "i.e",
+    "al",
+    "vs"
+  ],
+  "cannot_yet_guards": [
+    "not",
+    "cannot",
+    "can't",
+    "never",
+    "(?:do|does|did|is|are|was|were|have|has|had|will|would|could|should)\\s+not",
+    "[a-z]+n['’]t"
+  ],
+  "negation": "\\b(?:not|no|cannot|[a-z]+n['’]t|never|neither|nor|unable|whether|potential(?:ly)?|may|might|could|remain[s]?|unclear|unverified|unavailable|without|insufficient|limited to|lack[s]?|avoid|forbid(?:den)?|prohibit(?:ed)?|refuse|do not|isn't|wasn't|fails? to)\\b|并未|未完全|未证明|未能|尚不能|可能|仍待|而非|无法|不|未|尚待|缺乏|禁止|并非|不能|待核|难以|不足|严禁|避免|仅能|暂无",
+  "overclaim": "完全排除|彻底排除|已证实因果|证明因果|全球首创|已?完整复现|完全复现|复现了?全部|满分|压扁公式|反推(?:出|了)?(?:缺失的?)?(?:公式|方程)|零值回填|用(?:零|0)填|(?:fully|completely|exactly) (?:reproduc\\w*|replicat\\w*|rule[ds]? out|exclude\\w*)|(?:study|research) (?:was )?(?:fully )?(?:replicated|reproduced)|back[- ]?deriv\\w*|zero[- ]fill\\w*|perfect score|prove[sd]? causality|100% global coverage",
+  "STRIP_PATTERNS": [
+    "\\[C\\d+\\]|(?:[A-Z][a-z]?\\d*){1,5}\\+?",
+    "(?:Stage|Eqs?\\.|Figs?\\.|Tab\\.)\\s*[\\dIVX]+(?:–[\\dIVX]+)?",
+    "\\d{4}(?:[-年]\\d{1,2}[-月]\\d{1,2}日?)?|\\d+(?:\\.\\d+)?%|^\\s*\\d+\\.\\s+",
+    "10\\.\\d{4,9}/\\S+|(?:arXiv|PMID|OpenAlex|HTTP|UTF|GB|ISO|SHA|threshold|阈值)[: -]*[\\w.]+|[<>≤≥]\\s*\\d+"
+  ],
+  "LOCAL_SUBJECT_PREFIXES": [
+    "formula_id",
+    "doc_id",
+    "step_id",
+    "table_id"
+  ],
+  "faults": "\\b(?:corrupt\\w*|unreadable|unextractable_scan_layer|file_unreadable|failed|withdrawn|retracted|missing_cmap|invalid)\\b",
+  "HEALTHY_STATES": [
+    "ok",
+    "not_withdrawn",
+    "healthy",
+    "no_errors"
+  ],
+  "PRIVATE_RAW_KEYS": [
+    "file",
+    "file_paths",
+    "path",
+    "local_path",
+    "attachment",
+    "attachments",
+    "abs_path",
+    "local_uri"
+  ],
+  "skip": [
+    "raw",
+    "sources",
+    "records",
+    "quote",
+    "evidence_quote",
+    "title",
+    "abstract",
+    "advisory_issues",
+    "human_review_items",
+    "text_spec",
+    "contract_values",
+    "uncertainty",
+    "limitations",
+    "abstained_branches",
+    "change_records"
+  ]
+}

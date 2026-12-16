@@ -1,0 +1,102 @@
+{
+  "case_id": "synthetic-energy",
+  "output_contract": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "result_json": "result.json",
+    "type": "object",
+    "$defs": {
+      "text": {
+        "type": "string",
+        "minLength": null
+      },
+      "item": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "formula_id": {
+            "$ref": "#/$defs/text"
+          },
+          "latex": {
+            "$ref": "#/properties/summary"
+          },
+          "structure_signature": {
+            "type": "object",
+            "properties": {
+              "frac_count": {
+                "type": "integer"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "properties": {
+      "case_id": {
+        "type": "string"
+      },
+      "summary": {
+        "$ref": "#/$defs/text"
+      },
+      "status": {
+        "enum": [
+          "partial",
+          "complete"
+        ]
+      },
+      "parsed_formulas": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/item"
+        }
+      },
+      "optional": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "core_sha256": {
+        "type": "string"
+      },
+      "variable_table": {
+        "type": "array"
+      },
+      "derivation_chains": {
+        "type": "array"
+      },
+      "numerical_checks": {
+        "type": "array"
+      },
+      "sources": {
+        "type": "array"
+      },
+      "change_records": {
+        "type": "array"
+      },
+      "uncertainty": {
+        "type": "array"
+      },
+      "limitations": {
+        "type": "array"
+      },
+      "claims": {
+        "type": "array"
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "case_id",
+      "status",
+      "summary",
+      "parsed_formulas",
+      "sources",
+      "uncertainty",
+      "change_records"
+    ]
+  }
+}

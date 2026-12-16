@@ -1,0 +1,6 @@
+<catalog>
+<disp-formula id="EQ_01" source-id="paper" paragraph-id="p1"><math xmlns="http://www.w3.org/1998/Math/MathML"><mi>q</mi><mo>=</mo><mfrac><mi>E</mi><mi>n</mi></mfrac></math></disp-formula>
+<disp-formula id="EQ_02" source-id="paper" paragraph-id="p2"><math xmlns="http://www.w3.org/1998/Math/MathML"><mi>E</mi><mo>=</mo><mi>n</mi><mo>×</mo><mi>q</mi></math></disp-formula>
+<inline-formula id="EQ_03" source-id="paper" paragraph-id="p3"><math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>C</mi><mrow><mtext>ads</mtext><mo>,</mo><mn>0</mn></mrow></msub><mo>,</mo><mi>Δ</mi><msup><mi>G</mi><mo>‡</mo></msup><mo>,</mo><msup><mtext>Fe</mtext><mrow><mn>2</mn><mo>+</mo></mrow></msup><mo>,</mo><msub><mi>k</mi><mi>B</mi></msub><mo>,</mo><mi>ℏ</mi><mo>,</mo><mtext>[C13]</mtext></math></inline-formula>
+<disp-formula id="EQ_04" source-id="paper" paragraph-id="p4"><math xmlns="http://www.w3.org/1998/Math/MathML"><mi>η</mi><mo>=</mo><mfenced open="{" close=""><mtable><mtr><mtd><msqrt><msubsup><mi>α</mi><mi>i</mi><mn>2</mn></msubsup></msqrt></mtd><mtd><mtext>positive</mtext></mtd></mtr><mtr><mtd><munderover><mo>∑</mo><mi>i</mi><mi>n</mi></munderover><msub><mi>α</mi><mi>i</mi></msub></mtd><mtd><mtext>otherwise</mtext></mtd></mtr></mtable></mfenced></math></disp-formula>
+</catalog>

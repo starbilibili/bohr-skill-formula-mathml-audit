@@ -1,0 +1,291 @@
+{
+  "A": {
+    "plan": {
+      "case_topic": "Synthetic audit",
+      "source_mode": "publisher",
+      "target_formulas": [
+        {
+          "formula_id": "EQ_01",
+          "source_id": "paper",
+          "paragraph_id": "p1"
+        },
+        {
+          "formula_id": "EQ_02",
+          "source_id": "paper",
+          "paragraph_id": "p2"
+        },
+        {
+          "formula_id": "EQ_03",
+          "source_id": "paper",
+          "paragraph_id": "p3"
+        },
+        {
+          "formula_id": "EQ_04",
+          "source_id": "paper",
+          "paragraph_id": "p4"
+        }
+      ],
+      "variable_bindings": [
+        {
+          "formula_id": "EQ_01",
+          "source_id": "paper",
+          "paragraph_id": "p1",
+          "evidence_anchor": "D001:paper:p1",
+          "evidence_quote": "E is total molar energy in kJ/mol. n is the positive count of equal shares. q is energy per share in J/mol.",
+          "definition_tier": "explicit_in_paper",
+          "symbol": "E",
+          "definition": "total molar energy",
+          "unit": "kJ/mol"
+        },
+        {
+          "formula_id": "EQ_01",
+          "source_id": "paper",
+          "paragraph_id": "p1",
+          "evidence_anchor": "D001:paper:p1",
+          "evidence_quote": "E is total molar energy in kJ/mol. n is the positive count of equal shares. q is energy per share in J/mol.",
+          "definition_tier": "explicit_in_paper",
+          "symbol": "n",
+          "definition": "positive count",
+          "unit": "unreported_unit"
+        },
+        {
+          "formula_id": "EQ_01",
+          "source_id": "paper",
+          "paragraph_id": "p1",
+          "evidence_anchor": "D001:paper:p1",
+          "evidence_quote": "E is total molar energy in kJ/mol. n is the positive count of equal shares. q is energy per share in J/mol.",
+          "definition_tier": "explicit_in_paper",
+          "symbol": "q",
+          "definition": "energy per share",
+          "unit": "J/mol"
+        },
+        {
+          "formula_id": "EQ_02",
+          "source_id": "paper",
+          "paragraph_id": "p2",
+          "symbol": "q",
+          "definition_tier": "inferred_from_context",
+          "definition": "same share",
+          "basis": "Multiplication reverses division by n.",
+          "evidence_anchor": "D001:paper:p2",
+          "evidence_quote": "Multiply both sides by n for equal shares at fixed conditions."
+        },
+        {
+          "formula_id": "EQ_03",
+          "source_id": "paper",
+          "paragraph_id": "p3",
+          "symbol": "Fe",
+          "definition_tier": "domain_background_supplement",
+          "definition": "element notation"
+        },
+        {
+          "formula_id": "EQ_04",
+          "source_id": "paper",
+          "paragraph_id": "p4",
+          "symbol": "η",
+          "definition_tier": "unreported"
+        }
+      ],
+      "derivation_steps": [
+        {
+          "step_id": "S03",
+          "from_formula_ids": [
+            "EQ_01"
+          ],
+          "to_formula_id": "EQ_02",
+          "assumptions": [
+            "equal shares"
+          ],
+          "approximations": [],
+          "boundary_conditions": [
+            "n > 0"
+          ],
+          "operation": "Multiply by n and exchange sides.",
+          "evidence_anchor": "D001:paper:p2",
+          "evidence_quote": "Multiply both sides by n for equal shares at fixed conditions."
+        }
+      ],
+      "substitution_cases": [
+        {
+          "case_id": "run1",
+          "formula_id": "EQ_01",
+          "expression": "E/n",
+          "inputs": {
+            "E": {
+              "value": 4,
+              "unit": "kJ/mol"
+            },
+            "n": {
+              "value": 2,
+              "unit": "1",
+              "gt": 0
+            }
+          },
+          "reported_value": 2000,
+          "reported_unit": "J/mol",
+          "claimed_value": 2000,
+          "evidence_quote": "2025-11-10,Stage I-III,4,2,2000,kJ/mol,J/mol,0.001",
+          "evidence_anchor": "D004:D004:P004"
+        },
+        {
+          "case_id": "run2",
+          "formula_id": "EQ_01",
+          "expression": "E/n",
+          "inputs": {
+            "E": {
+              "value": 4,
+              "unit": "kJ/mol"
+            },
+            "n": {
+              "value": 2,
+              "unit": "1",
+              "gt": 0
+            }
+          },
+          "reported_value": 2,
+          "reported_unit": "J/mol",
+          "claimed_value": 2000,
+          "evidence_quote": "2025-11-11,Stage I-III,4,2,2,kJ/mol,J/mol,0.004",
+          "evidence_anchor": "D004:D004:P005"
+        }
+      ],
+      "missing_branch_declarations": [],
+      "integrity_locks": {
+        "anti_zero_fill_lock": true,
+        "anti_backderivation_lock": true
+      }
+    },
+    "payload": {
+      "workflow_responses": [
+        {
+          "answer": "分子为总摩尔能量，分母为等分数。"
+        }
+      ],
+      "claims": [
+        {
+          "claim_id": "C1",
+          "category": "mathml_hierarchy_preservation",
+          "text": "分子为总摩尔能量，分母为等分数。",
+          "evidence_anchors": [
+            "D001:paper:p1"
+          ]
+        },
+        {
+          "claim_id": "C2",
+          "category": "variable_tiers_and_derivation_dag",
+          "text": "等分数为正，两边同乘该数可还原总量。",
+          "evidence_anchors": [
+            "D001:paper:p2"
+          ]
+        },
+        {
+          "claim_id": "C3",
+          "category": "numerical_and_dimensional_verification",
+          "text": "第二行差异与能量单位倍率相符，需回查单位。",
+          "evidence_anchors": [
+            "D004:D004:P005"
+          ]
+        }
+      ],
+      "uncertainty": [
+        "第二行的记录单位有待核实。"
+      ],
+      "limitations": [
+        "Synthetic evidence only."
+      ],
+      "contract_values": {}
+    },
+    "draft": "分子为总摩尔能量，分母为等分数。 [C1]\n",
+    "review_overlay": {
+      "replacements": [
+        {
+          "section": "variable_bindings",
+          "index": 1,
+          "replacement": {
+            "formula_id": "EQ_01",
+            "source_id": "paper",
+            "paragraph_id": "p1",
+            "evidence_anchor": "D001:paper:p1",
+            "evidence_quote": "E is total molar energy in kJ/mol. n is the positive count of equal shares. q is energy per share in J/mol.",
+            "definition_tier": "explicit_in_paper",
+            "symbol": "n",
+            "definition": "positive count",
+            "unit": "unreported_unit",
+            "range": "positive"
+          },
+          "evidence_anchor": "D001:paper:p1",
+          "evidence_quote": "E is total molar energy in kJ/mol. n is the positive count of equal shares. q is energy per share in J/mol."
+        }
+      ]
+    }
+  },
+  "B": {
+    "plan": {
+      "case_topic": "Synthetic audit",
+      "source_mode": "snapshot",
+      "target_formulas": [],
+      "variable_bindings": [],
+      "derivation_steps": [],
+      "substitution_cases": [],
+      "missing_branch_declarations": [
+        {
+          "branch": "derivation",
+          "missing_objects": [
+            "formula",
+            "individual_predictions",
+            "raw_inputs"
+          ]
+        },
+        {
+          "branch": "recalculation",
+          "missing_objects": [
+            "formula",
+            "individual_predictions",
+            "raw_inputs"
+          ]
+        }
+      ],
+      "integrity_locks": {
+        "anti_zero_fill_lock": true,
+        "anti_backderivation_lock": true
+      },
+      "reported_metrics": [
+        {
+          "evidence_anchor": "D002:D002:P001",
+          "evidence_quote": "The snapshot reports accuracy 87.5% on 80 held-out items."
+        },
+        {
+          "evidence_anchor": "D002:D002:P002",
+          "evidence_quote": "Condition: one fixed split, temperature 0.2. No individual predictions, formula representation or raw observations are available."
+        }
+      ]
+    },
+    "payload": {
+      "workflow_responses": [
+        {
+          "answer": "仅可核对汇总准确率与固定划分条件。"
+        }
+      ],
+      "claims": [
+        {
+          "claim_id": "C1",
+          "category": "missing_branch_and_abstention",
+          "text": "仅可核对汇总准确率与固定划分条件。",
+          "evidence_anchors": [
+            "D002:D002:P001",
+            "D002:D002:P002"
+          ]
+        }
+      ],
+      "uncertainty": [
+        "缺少公式、逐条预测与原始观测。"
+      ],
+      "limitations": [
+        "Synthetic evidence only."
+      ],
+      "contract_values": {}
+    },
+    "draft": "仅可核对汇总准确率与固定划分条件。 [C1]\n",
+    "review_overlay": {}
+  }
+}

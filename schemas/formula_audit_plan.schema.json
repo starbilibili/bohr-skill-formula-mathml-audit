@@ -1,0 +1,340 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "case_topic",
+    "source_mode",
+    "target_formulas",
+    "variable_bindings",
+    "derivation_steps",
+    "substitution_cases",
+    "missing_branch_declarations",
+    "integrity_locks"
+  ],
+  "properties": {
+    "case_topic": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_mode": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target_formulas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source_id",
+          "paragraph_id",
+          "formula_id"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "paragraph_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "formula_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "variable_bindings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source_id",
+          "paragraph_id",
+          "formula_id",
+          "symbol",
+          "definition_tier"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "paragraph_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "formula_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "symbol": {
+            "type": "string",
+            "minLength": 1
+          },
+          "definition_tier": {
+            "enum": [
+              "explicit_in_paper",
+              "inferred_from_context",
+              "domain_background_supplement",
+              "unreported"
+            ]
+          },
+          "definition": {
+            "type": "string",
+            "minLength": 1
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "range": {
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "basis": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence_anchor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence_quote": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "derivation_steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "step_id",
+          "from_formula_ids",
+          "to_formula_id",
+          "assumptions",
+          "approximations",
+          "boundary_conditions",
+          "evidence_quote",
+          "evidence_anchor"
+        ],
+        "properties": {
+          "step_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "from_formula_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "to_formula_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "assumptions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "approximations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "boundary_conditions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "evidence_quote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence_anchor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "substitution_cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "case_id",
+          "formula_id"
+        ],
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "formula_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expression": {
+            "type": "string",
+            "minLength": 1
+          },
+          "inputs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "value",
+                "unit"
+              ],
+              "properties": {
+                "value": {
+                  "type": [
+                    "number",
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "delta": {
+                  "type": "boolean"
+                },
+                "evidence_anchor": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "evidence_quote": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "reported_value": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "reported_unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "missing_objects": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "evidence_anchor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence_quote": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "missing_branch_declarations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "branch",
+          "missing_objects"
+        ],
+        "properties": {
+          "branch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "missing_objects": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "integrity_locks": {
+      "type": "object",
+      "required": [
+        "anti_zero_fill_lock",
+        "anti_backderivation_lock"
+      ],
+      "properties": {
+        "anti_zero_fill_lock": {
+          "const": true
+        },
+        "anti_backderivation_lock": {
+          "const": true
+        }
+      }
+    },
+    "reported_metrics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "evidence_anchor",
+          "evidence_quote"
+        ],
+        "properties": {
+          "evidence_anchor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence_quote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

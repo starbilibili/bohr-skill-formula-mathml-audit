@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "workflow_responses",
+    "claims",
+    "uncertainty",
+    "limitations",
+    "contract_values"
+  ],
+  "properties": {
+    "workflow_responses": {
+      "type": "array",
+      "items": {
+        "type": [
+          "string",
+          "object"
+        ]
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "claim_id",
+          "category",
+          "text",
+          "evidence_anchors"
+        ],
+        "properties": {
+          "claim_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "category": {
+            "enum": [
+              "mathml_hierarchy_preservation",
+              "source_paragraph_formula_grounding",
+              "variable_tiers_and_derivation_dag",
+              "numerical_and_dimensional_verification",
+              "missing_branch_and_abstention",
+              "conservation_and_boundaries"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence_anchors": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "uncertainty": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "contract_values": {
+      "type": "object"
+    }
+  }
+}

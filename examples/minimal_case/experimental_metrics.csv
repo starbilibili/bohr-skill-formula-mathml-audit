@@ -1,0 +1,5 @@
+# comment; unit=kJ/mol, T=298.15K
+% Synthetic unit audit
+measurement_date,stage,E_kJ_per_mol,n,q_J_per_mol,E_unit,q_unit,p_adj
+2025-11-10,Stage I-III,4,2,2000,kJ/mol,J/mol,0.001
+2025-11-11,Stage I-III,4,2,2,kJ/mol,J/mol,0.004
