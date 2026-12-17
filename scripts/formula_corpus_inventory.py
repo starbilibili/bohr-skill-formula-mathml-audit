@@ -5,9 +5,9 @@ from mathml_ast import extract_xml
 def role(p):
     if p.name.lower() in ("case.json", "task.md"):
         return "control_meta"
-    if p.name.lower() == "source-formulas.xml":
+    if p.stem.lower() == "source-formulas":
         return "catalog"
-    if p.name.lower() == "publisher-source.xml":
+    if p.stem.lower() == "publisher-source":
         return "publisher"
     if p.suffix.lower() in ".xml .pdf .docx .tex .html .htm".split():
         return "paper"
@@ -119,7 +119,9 @@ def parse(p, a, stdlib):
     else:
         text, a["encoding"] = decode(p.read_bytes())
         require("\0" not in text, "unreadable")
-        if ext in (".xml", ".nxml", ".mathml"):
+        if ext in (".xml", ".nxml", ".mathml") or (
+            a["role"] in ("publisher", "catalog") and text.lstrip().startswith("<")
+        ):
             chunks, forms = extract_xml(text, doc, a["role"] == "catalog")
             return chunks, forms, tables
         if ext in (".html", ".htm"):

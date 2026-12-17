@@ -1,6 +1,6 @@
 ---
 name: formula-mathml-parsing-and-audit
-description: Audits equations in supplied papers, artifacts/publisher-source.xml and artifacts/source-formulas.xml. Preserves MathML hierarchy, physical and chemical scripts and provenance, separates three definition tiers, checks derivations and safely recomputes quantities with SI units. Returns partial and insufficient_evidence for absent inputs. Excludes invented equations and live literature search.
+description: Audits equations in supplied papers, artifacts/publisher-source.md and artifacts/source-formulas.md (embedded XML). Preserves MathML hierarchy, physical and chemical scripts and provenance, separates three definition tiers, checks derivations and safely recomputes quantities with SI units. Returns partial and insufficient_evidence for absent inputs. Excludes invented equations and live literature search.
 ---
 # Read and verify paper equations
 Answer in the case language.

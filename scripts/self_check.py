@@ -35,7 +35,7 @@ def package(strict):
         if p.is_dir():
             continue
         require(
-            p.suffix in (".py", ".json", ".md", ".txt", ".xml", ".csv", ".yaml")
+            p.suffix in (".py", ".json", ".md", ".txt", ".csv", ".yaml")
             or p.name == "LICENSE",
             "extension " + p.name,
         )
