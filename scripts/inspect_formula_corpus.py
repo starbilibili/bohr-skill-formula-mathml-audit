@@ -1,4 +1,5 @@
 from common import *
+from harness_core import bounded_io
 
 
 def main(a):
@@ -46,26 +47,20 @@ def main(a):
                 continue
             yield s
 
-    cap = max(80, min(a.max_chars, 6000)) - 55
+    items = list(filtered())
     off = max(0, a.offset)
-    out = []
-    for i, s in enumerate(filtered()):
-        if i < off:
-            continue
-        if len(out) >= max(1, min(50, a.limit)) or cap < 10:
-            break
-        if not out:
-            s = s[max(0, a.char_offset) :]
-        if len(s) > cap and out:
-            break
-        out.append(s[:cap])
-        cap -= len(s) + 1
-        if len(s) > len(out[-1]):
-            print(out[-1] + f"\n--offset {i} --char-offset {a.char_offset + len(out[-1])}")
-            TraceLogger(a.work).log()
-            return
-    if not out or cap >= -1:
-        print("\n".join(out) + f"\n--offset {off + len(out)}")
+    if a.char_offset and off < len(items):
+        items[off] = items[off][a.char_offset :]
+    key = next((k for k in kinds if getattr(a, k)), None)
+    flag = (" --" + key) if key else (" --formula " + a.formula if a.formula else "")
+    res = bounded_io.paginate_items(
+        items,
+        offset=a.offset,
+        limit=a.limit,
+        max_chars=min(a.max_chars, 3200),
+        cmd_prefix='python3 -B "$S/scripts/inspect_formula_corpus.py" --work "$W"' + flag,
+    )
+    print(res["rendered"])
     TraceLogger(a.work).log()
 
 
@@ -75,6 +70,6 @@ if __name__ == "__main__":
         p.add_argument("--" + k, action="store_true")
     for k in "formula doc para search regex".split():
         p.add_argument("--" + k)
-    for k, v in dict(limit=20, offset=0, max_chars=6000, char_offset=0).items():
+    for k, v in dict(limit=20, offset=0, max_chars=3200, char_offset=0).items():
         p.add_argument("--" + k.replace("_", "-"), type=int, default=v)
     run(main, p)

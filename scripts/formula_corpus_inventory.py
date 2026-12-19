@@ -1,4 +1,5 @@
 from common import *
+from harness_core.bootstrap_skeleton import bootstrap_outputs
 from mathml_ast import extract_xml
 
 
@@ -288,12 +289,35 @@ def scan(a):
     return inv
 
 
+def contract_partial(raw, schema):
+    obj = dict(raw)
+    for key, value in list(obj.items()):
+        specs = list(property_specs(schema, key))
+        if not specs or not any(validate_against_contract(value, s, root=schema) for s in specs):
+            continue
+        if isinstance(value, (dict, list)) and all(
+            not validate_against_contract(dump(value), s, root=schema) for s in specs
+        ):
+            obj[key] = dump(value)
+    required = {
+        k
+        for group in schema_choices(schema, schema)
+        for s in group
+        for k in as_list(s.get("required"))
+    }
+    for key in sorted(required - set(obj)):
+        specs = list(property_specs(schema, key))
+        spec = {"allOf": specs} if len(specs) > 1 else (specs[0] if specs else True)
+        obj[key] = build_schema_placeholder(spec, schema)
+    return prune_closed(with_status(obj, schema, False), schema, schema)
+
+
 def main(a):
     w = a.work
     inv = scan(a)
     write(w / "formula_inventory.json", inv)
     write(w / "raw_formulas_index.json", inv["formulas"])
-    write_lines(w / "paragraph_chunks.jsonl", inv["paragraph_chunks"])
+    write(w / "paragraph_chunks.json", inv["paragraph_chunks"])
 
     summary = {
         k: len(inv[k]) for k in ("assets", "formulas", "tables", "metrics", "paragraph_chunks")
@@ -309,22 +333,37 @@ def main(a):
             for r in [{k: v for k, v in r.items() if k != "records"}]
         ),
     )
-    write(
-        a.output / "result.json",
-        dict(
-            case_id=inv["case_id"],
-            status="partial",
-            summary=summary,
-            sources=strip_private_raw_fields(
-                [{k: v for k, v in x.items() if k != "records"} for x in inv["assets"]]
-            ),
-            uncertainty=["inventory only"],
-            change_records=["input indexed"],
-            parsed_formulas=[{k: v for k, v in f.items() if k != "ast"} for f in inv["formulas"]],
-            reported_candidates=inv["metrics"][:12],
+    schema, _ = contract(inv["case"])
+    raw = dict(
+        case_id=inv["case_id"],
+        status="partial",
+        summary=summary,
+        sources=strip_private_raw_fields(
+            [{k: v for k, v in x.items() if k != "records"} for x in inv["assets"]]
         ),
+        uncertainty=["inventory only"],
+        change_records=["input indexed"],
+        parsed_formulas=[{k: v for k, v in f.items() if k != "ast"} for f in inv["formulas"]],
+        reported_candidates=inv["metrics"][:12],
     )
-    write(w / "tool_trace.jsonl", "")
+    result = contract_partial(raw, schema)
+    errors = validate_against_contract(result, schema)
+    if errors:
+        result = downgrade(result, schema, errors)
+        errors = validate_against_contract(result, schema)
+    if errors:
+        bootstrap_outputs(
+            w,
+            a.output,
+            dict(case_id=inv["case_id"], assets=inv["assets"], tables=inv["tables"]),
+            schema,
+            errors=errors,
+            current_step="inventory",
+            next_cmd="skill_runner.py plan --emit-skeleton",
+        )
+    else:
+        write(a.output / "result.json", result)
+    write(w / "tool_trace.json", [])
     TraceLogger(w).log(inventory=digest(inv))
     return summary
 

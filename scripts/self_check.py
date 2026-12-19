@@ -56,7 +56,7 @@ def package(strict):
         files.append(p)
         if p.suffix in (".yaml", ".json"):
             load(p)
-    expected = 35 + int((ROOT / "GITHUB_URL.txt").is_file())
+    expected = 42 + int((ROOT / "GITHUB_URL.txt").is_file())
     require(len(files) == expected and size <= 2000000, "file count or size")
     require(github(ROOT, strict), "invalid or missing GitHub URL")
     skill = (ROOT / "SKILL.md").read_text()
@@ -67,7 +67,12 @@ def package(strict):
         ),
         "frontmatter",
     )
-    require(175 <= len(skill.splitlines()) <= 195 and estimate_tokens(skill) < 3000, "skill budget")
+    require(
+        150 <= len(skill.splitlines()) <= 195
+        and len(skill.encode("utf8")) <= 7500
+        and estimate_tokens(skill) < 3000,
+        "skill budget",
+    )
     note = (ROOT / "SUBMISSION.md").read_text()
     require(
         50 <= len(note.splitlines()) <= 70

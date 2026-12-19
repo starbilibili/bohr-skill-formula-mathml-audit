@@ -1,6 +1,9 @@
+import copy
+
 from common import *
 from formula_reconciler import reconcile
 from derivation_and_numerical_verifier import portable, core_hash
+from harness_core.bounded_io import md_table
 
 REPORT = "formula_audit_report.md"
 BRIEF = "final_reply_brief.md"
@@ -9,6 +12,35 @@ AUDIT = "derivation_and_recalc_audit.csv"
 REPRO = "repro_formula_audit.py"
 SNAP = "formula_snapshot.json"
 TRACE = "tool_trace.json"
+RESULT_BYTE_LIMIT = 72000
+RESULT_TARGET_BYTES = 62000
+INDEX_FULL_REL = "_index/result_full.json"
+DETAIL_ARRAYS = (
+    "parsed_formulas",
+    "variable_table",
+    "derivation_chains",
+    "numerical_checks",
+    "verified_reported_metrics_and_conditions",
+    "catalog_links",
+    "review_changes",
+)
+CORE_PROTECTED = frozenset(
+    {
+        "case_id",
+        "status",
+        "summary",
+        "sources",
+        "uncertainty",
+        "limitations",
+        "change_records",
+        "conservation_summary",
+        "core_sha256",
+        "missing_branch_detected",
+        "anti_zero_fill_lock",
+        "anti_backderivation_lock",
+        "abstained_branches",
+    }
+)
 
 
 def template_backfill(v, ctx):
@@ -29,6 +61,76 @@ def brief(items):
     for line in items:
         if brief_fits(out + line + "\n"):
             out += line + "\n"
+    return out
+
+
+DELIVERABLES = [
+    "result.json",
+    REPORT,
+    MATRIX,
+    AUDIT,
+    TRACE,
+    BRIEF,
+    SNAP,
+    REPRO,
+]
+
+
+def render_brief(inv, v, state, uncertainty, limitations, snippet, errors=()):
+    findings = [snippet.splitlines()[0]]
+    for x in v.get("numerical_checks", []):
+        if x.get("diagnosis") == "unit_scale_error" and x.get("scale_ratio"):
+            findings.append(
+                f"{x['case_id']}: computed_value={x.get('computed_value')} {x.get('reported_unit', '')}"
+                f" vs reported_value={x.get('reported_value')}, scale_ratio={x['scale_ratio']} (kJ/J 单位量级告警)"
+            )
+    findings += snippet.splitlines()[1:]
+    findings += [
+        x["branch"] + " · insufficient_evidence · " + ", ".join(x["missing_objects"])
+        for x in v.get("missing_branch_audit", {}).get("abstained_branches", [])
+    ]
+    gaps = list(uncertainty[:1]) + list(limitations[:1])
+    if errors:
+        gaps.append(f"blocking gates: {len(errors)} (see gate_report.json)")
+    for cap in (2400, 2000, 1600, 1200, 900):
+        s = compile_final_reply_brief(
+            status=state,
+            deliverables=DELIVERABLES,
+            findings=findings,
+            warnings_or_gaps=gaps,
+            max_chars=cap,
+            max_tokens=380,
+        )
+        if brief_fits(s):
+            return s
+    return brief([state, snippet.splitlines()[0]]) + "\n"
+
+
+def signature_text(f):
+    sig = as_dict(f.get("structure_signature"))
+
+    def cell(v):
+        if isinstance(v, list):
+            return ", ".join(str(x) for x in v) or "none"
+        if isinstance(v, dict):
+            return "; ".join(f"{k}:{cell(x)}" for k, x in sorted(v.items())) or "none"
+        return str(v)
+
+    return "; ".join(f"{k}={cell(v)}" for k, v in sorted(sig.items())) or "unreported"
+
+
+def scale_alerts(checks):
+    out = []
+    for x in checks:
+        ratio = x.get("scale_ratio")
+        if x.get("diagnosis") == "unit_scale_error" and ratio:
+            label = " (kJ/J)" if str(ratio).split(".")[0] == "1000" else ""
+            out.append(f"> **⚠️ {ratio}× 单位量级告警{label}**")
+            out.append(
+                f"> {x['case_id']}: computed_value={x.get('computed_value')} {x.get('reported_unit', '')}"
+                f" vs reported_value={x.get('reported_value')}；scale_ratio={ratio}；diagnosis={x['diagnosis']}。"
+                "请核查记录单位（如 kJ 与 J）后再下结论。"
+            )
     return out
 
 
@@ -65,6 +167,243 @@ def project(obj, schema, summary):
                     out["summary"] = summary
     return prune_closed(out, schema)
 
+
+
+def _json_utf8_bytes(value):
+    return len(json.dumps(value, ensure_ascii=False).encode("utf-8"))
+
+
+def _packed_utf8_bytes(value):
+    return max(_json_utf8_bytes(value), len((dump(value) + "\n").encode("utf-8")))
+
+
+def _clip_str(value, limit):
+    if isinstance(value, str) and len(value) > limit:
+        return value[: max(0, limit - 3)] + "..."
+    return value
+
+
+def _slim_item(key, item, aggressive=False):
+    if not isinstance(item, dict):
+        return _clip_str(item, 180 if aggressive else 280)
+    if key == "parsed_formulas":
+        drop = {"ast", "tex_math"}
+        if aggressive:
+            drop |= {"structure_signature", "sec_id", "label"}
+        row = {k: v for k, v in item.items() if k not in drop}
+        if "latex" in row:
+            row["latex"] = _clip_str(row["latex"], 140 if aggressive else 260)
+        return row
+    if key == "variable_table":
+        drop = (
+            {"evidence_quote"}
+            if not aggressive
+            else {"evidence_quote", "basis", "doc_id", "source_id", "paragraph_id"}
+        )
+        row = {k: v for k, v in item.items() if k not in drop}
+        for field in ("definition", "basis"):
+            if field in row:
+                row[field] = _clip_str(row[field], 120 if aggressive else 200)
+        return row
+    if key == "derivation_chains":
+        drop = (
+            {"evidence_quote"}
+            if not aggressive
+            else {"evidence_quote", "assumptions", "approximations", "boundary_conditions", "depends_on"}
+        )
+        row = {k: v for k, v in item.items() if k not in drop}
+        if "operation" in row:
+            row["operation"] = _clip_str(row["operation"], 120 if aggressive else 200)
+        for field in ("assumptions", "approximations", "boundary_conditions"):
+            if isinstance(row.get(field), list):
+                row[field] = [_clip_str(x, 100) for x in row[field][:3]]
+        return row
+    if key == "numerical_checks":
+        drop = {"intermediates", "evidence_quote"}
+        if aggressive:
+            drop |= {
+                "inputs",
+                "expression",
+                "abs_diff",
+                "rel_diff",
+                "order_of_magnitude_diff",
+                "evidence_anchor",
+            }
+        row = {k: v for k, v in item.items() if k not in drop}
+        if not aggressive and isinstance(row.get("inputs"), dict):
+            row["inputs"] = {
+                k: (
+                    {ik: iv for ik, iv in ivs.items() if ik in ("value", "unit", "delta")}
+                    if isinstance(ivs, dict)
+                    else ivs
+                )
+                for k, ivs in row["inputs"].items()
+            }
+        return row
+    if key == "verified_reported_metrics_and_conditions":
+        row = dict(item)
+        if "evidence_quote" in row:
+            row["evidence_quote"] = _clip_str(row["evidence_quote"], 120 if aggressive else 200)
+        return row
+    if key == "review_changes":
+        if aggressive:
+            edit = as_dict(item.get("edit"))
+            return {k: edit.get(k) for k in ("section", "index", "evidence_anchor") if k in edit}
+        return {k: v for k, v in item.items() if k != "superseded"}
+    if key == "claims":
+        row = dict(item)
+        if "text" in row:
+            row["text"] = _clip_str(row["text"], 140 if aggressive else 220)
+        if isinstance(row.get("evidence_anchors"), list):
+            row["evidence_anchors"] = row["evidence_anchors"][:4]
+        return row
+    if key == "workflow_responses":
+        row = dict(item)
+        if "response" in row:
+            row["response"] = _clip_str(row["response"], 140 if aggressive else 220)
+        return row
+    if key == "sources":
+        row = dict(item)
+        if isinstance(row.get("issues"), list):
+            row["issues"] = row["issues"][:3]
+        return row
+    return item
+
+
+def _prioritized_slice(key, rows, limit):
+    if len(rows) <= limit:
+        return rows
+    if key == "numerical_checks":
+        ordered = sorted(
+            rows,
+            key=lambda x: (
+                0 if isinstance(x, dict) and x.get("diagnosis") != "verified_within_tolerance" else 1
+            ),
+        )
+        return ordered[:limit]
+    return rows[:limit]
+
+
+def compact_result_for_budget(result, schema, raw_bytes):
+    out = copy.deepcopy(result)
+    required = {
+        k
+        for group in schema_choices(schema, schema)
+        for s in group
+        for k in as_list(s.get("required"))
+    }
+
+    def valid(cand):
+        return not validate_against_contract(cand, schema)
+
+    def try_set(cur, key, value):
+        cand = dict(cur)
+        cand[key] = value
+        return (cand, True) if valid(cand) else (cur, False)
+
+    def try_drop(cur, key):
+        if key not in cur or key in required or key in CORE_PROTECTED or key == "index_refs":
+            return cur, False
+        cand = dict(cur)
+        del cand[key]
+        return (cand, True) if valid(cand) else (cur, False)
+
+    counts = {k: len(result[k]) for k in DETAIL_ARRAYS if isinstance(result.get(k), list)}
+    index_ref = {
+        "result_full": INDEX_FULL_REL,
+        "formula_snapshot": SNAP,
+        "formula_audit_report": REPORT,
+        "matrix_csv": MATRIX,
+        "audit_csv": AUDIT,
+        "compacted": True,
+        "original_bytes": raw_bytes,
+        "full_counts": counts,
+    }
+    out, _ = try_set(out, "index_refs", index_ref)
+    if isinstance(out.get("change_records"), list):
+        out, _ = try_set(
+            out,
+            "change_records",
+            out["change_records"] + ["result_compacted_to_" + INDEX_FULL_REL],
+        )
+
+    def sync_missing_audit(cur):
+        mba = cur.get("missing_branch_audit")
+        if not isinstance(mba, dict):
+            return cur
+        slim_mba = dict(mba)
+        if "verified_reported_metrics_and_conditions" in cur and isinstance(
+            slim_mba.get("verified_reported_metrics_and_conditions"), list
+        ):
+            slim_mba["verified_reported_metrics_and_conditions"] = cur[
+                "verified_reported_metrics_and_conditions"
+            ]
+        if isinstance(slim_mba.get("abstained_branches"), list) and "abstained_branches" in cur:
+            slim_mba["abstained_branches"] = cur["abstained_branches"]
+        cur, ok = try_set(cur, "missing_branch_audit", slim_mba)
+        if not ok and isinstance(slim_mba.get("verified_reported_metrics_and_conditions"), list):
+            slim_mba["verified_reported_metrics_and_conditions"] = []
+            cur, _ = try_set(cur, "missing_branch_audit", slim_mba)
+        return cur
+
+    for aggressive in (False, True):
+        for key in DETAIL_ARRAYS:
+            if isinstance(out.get(key), list) and out[key]:
+                out, _ = try_set(out, key, [_slim_item(key, x, aggressive) for x in out[key]])
+                if key == "verified_reported_metrics_and_conditions":
+                    out = sync_missing_audit(out)
+                if _packed_utf8_bytes(out) <= RESULT_TARGET_BYTES:
+                    return out
+        out = sync_missing_audit(out)
+        if _packed_utf8_bytes(out) <= RESULT_TARGET_BYTES:
+            return out
+
+    for limit in (16, 8, 4, 2, 1):
+        for key in DETAIL_ARRAYS:
+            if isinstance(out.get(key), list) and len(out[key]) > limit:
+                out, _ = try_set(out, key, _prioritized_slice(key, out[key], limit))
+                if key == "verified_reported_metrics_and_conditions":
+                    out = sync_missing_audit(out)
+                if _packed_utf8_bytes(out) <= RESULT_TARGET_BYTES:
+                    return out
+
+    for key in ("claims", "workflow_responses", "sources", "advisory_issues", "blocking_issues"):
+        if isinstance(out.get(key), list) and out[key]:
+            out, _ = try_set(out, key, [_slim_item(key, x, True) for x in out[key]])
+            if _packed_utf8_bytes(out) <= RESULT_TARGET_BYTES:
+                return out
+    for limit in (12, 4, 1):
+        for key in ("claims", "workflow_responses", "advisory_issues", "blocking_issues", "sources"):
+            if isinstance(out.get(key), list) and len(out[key]) > limit:
+                out, _ = try_set(out, key, out[key][:limit])
+                if _packed_utf8_bytes(out) <= RESULT_TARGET_BYTES:
+                    return out
+    for key in DETAIL_ARRAYS:
+        if key not in required and isinstance(out.get(key), list) and out[key]:
+            out, ok = try_set(out, key, [])
+            if not ok:
+                out, _ = try_drop(out, key)
+            if key == "verified_reported_metrics_and_conditions":
+                out = sync_missing_audit(out)
+            if _packed_utf8_bytes(out) <= RESULT_TARGET_BYTES:
+                return out
+    for key in list(out):
+        if key not in CORE_PROTECTED and key not in required and key != "index_refs":
+            if _packed_utf8_bytes(out[key]) > 2000:
+                out, _ = try_drop(out, key)
+                if _packed_utf8_bytes(out) <= RESULT_TARGET_BYTES:
+                    return out
+    for key in ("uncertainty", "limitations", "change_records"):
+        if isinstance(out.get(key), list) and out[key]:
+            kept = [_clip_str(x, 200) for x in out[key][:4]]
+            if key == "change_records" and "result_compacted_to_" + INDEX_FULL_REL not in kept:
+                kept.append("result_compacted_to_" + INDEX_FULL_REL)
+            out, _ = try_set(out, key, kept)
+            if _packed_utf8_bytes(out) <= RESULT_TARGET_BYTES:
+                return out
+    if isinstance(out.get("summary"), str) and len(out["summary"]) > 600:
+        out, _ = try_set(out, "summary", _clip_str(out["summary"], 400))
+    return out
 
 def build(inv, r, append, projection):
     v = r["snapshot"]
@@ -113,6 +452,11 @@ def build(inv, r, append, projection):
     result = project(
         with_status({**obj, **values}, schema, not partial), schema, r["snippet"].splitlines()[0]
     )
+    raw_bytes = _json_utf8_bytes(result)
+    full_result = None
+    if raw_bytes > RESULT_BYTE_LIMIT:
+        full_result = copy.deepcopy(result)
+        result = compact_result_for_budget(result, schema, raw_bytes)
     formulas = v["parsed_formulas"]
     vars = v["variable_table"]
     steps = v["derivation_chains"]
@@ -123,30 +467,70 @@ def build(inv, r, append, projection):
         r["snippet"],
         r["draft"],
         *missing,
-        "## 2 公式结构",
-    ]
-    for f in formulas:
-        lines.extend(
+        "## 2 公式结构与原文坐标",
+        md_table(
+            ["公式 ID & 原文坐标", "$$LaTeX$$ & MathML 结构指纹"],
             [
-                " / ".join(f[k] for k in ("doc_id", "source_id", "paragraph_id", "formula_id")),
-                r"\[" + f["latex"] + r"\]",
-            ]
-        )
-    lines.append("## 3 变量与单位")
-    for x in vars:
-        lines.append(
-            f"- {x['formula_id']} · {x['symbol']} — {x.get('definition', 'unreported')} ({x['definition_tier']}, {x['unit']}, {x['range']}) {x.get('evidence_anchor', '')}"
-        )
-    lines.append("## 4 推导前提")
-    for x in steps:
-        lines.append(
-            f"- {x['step_id']} · {x['from_formula_ids']} → {x['to_formula_id']} · {x.get('operation', x['status'])} · 假设 {x['assumptions']} · 近似 {x['approximations']} · 边界 {x['boundary_conditions']} [{x['evidence_anchor']}]"
-        )
-    lines.append("## 5 复算与差异")
-    for x in checks:
-        lines.append(
-            f"- {x['case_id']} · {x.get('expression', '—')} → {x.get('computed_value', '—')} {x.get('reported_unit', '')} · 报告值 {x.get('reported_value', 'unreported')} · {x['diagnosis']} [{x.get('evidence_anchor', '')}]"
-        )
+                [
+                    f"{f['formula_id']} ({f['doc_id']}:{f['source_id']}:{f['paragraph_id']})",
+                    f"$${f['latex']}$$ ; {signature_text(f)}",
+                ]
+                for f in formulas
+            ],
+        ),
+        "## 3 变量定义与三层溯源表",
+        md_table(
+            ["公式 ID", "符号", "定义层级", "定义", "单位", "范围", "依据坐标"],
+            [
+                [
+                    x["formula_id"],
+                    x["symbol"],
+                    x["definition_tier"],
+                    x.get("definition", "unreported"),
+                    x["unit"],
+                    x["range"],
+                    x.get("evidence_anchor", "—"),
+                ]
+                for x in vars
+            ],
+        ),
+        "## 4 推导步骤与边界前提",
+        md_table(
+            ["步骤", "来源→目标", "操作", "假设 / 近似 / 边界", "依据坐标"],
+            [
+                [
+                    x["step_id"],
+                    ", ".join(x["from_formula_ids"]) + " → " + x["to_formula_id"],
+                    x.get("operation", x["status"]),
+                    "假设: "
+                    + ("; ".join(x["assumptions"]) or "—")
+                    + " / 近似: "
+                    + ("; ".join(x["approximations"]) or "—")
+                    + " / 边界: "
+                    + ("; ".join(x["boundary_conditions"]) or "—"),
+                    x["evidence_anchor"],
+                ]
+                for x in steps
+            ],
+        ),
+        "## 5 数值代入复算与单位量级告警",
+        md_table(
+            ["代入", "表达式", "计算值", "报告值", "单位", "诊断", "依据坐标"],
+            [
+                [
+                    x["case_id"],
+                    x.get("expression", "—"),
+                    x.get("computed_value", "—"),
+                    x.get("reported_value", "unreported"),
+                    x.get("reported_unit", "—"),
+                    x["diagnosis"],
+                    x.get("evidence_anchor", "—"),
+                ]
+                for x in checks
+            ],
+        ),
+        *scale_alerts(checks),
+    ]
     lines += (
         ["## 6 证据与条件"]
         + [s + " " + compact(x["evidence_anchors"]) for s, x in zip(findings, p["claims"])]
@@ -177,16 +561,12 @@ def build(inv, r, append, projection):
         AUDIT: csv_rows(dict(step=steps, check=checks, abstained=m["abstained_branches"])),
         SNAP: v,
         REPRO: portable(v),
-        BRIEF: brief(
-            [
-                state,
-                r["snippet"].splitlines()[0],
-                *obj["uncertainty"][:1],
-                *findings,
-                *r["snippet"].splitlines()[1:],
-            ]
+        BRIEF: render_brief(
+            inv, v, state, obj["uncertainty"], p["limitations"], r["snippet"]
         ),
     }
+    if full_result is not None:
+        art[INDEX_FULL_REL] = full_result
     return dict(
         result=result, full=obj, partial_required=partial, append=append, projection=projection
     ), art

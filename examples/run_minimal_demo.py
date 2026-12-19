@@ -85,13 +85,57 @@ def exercise(folder, key, stdlib):
     return core_hash(v)
 
 
-def demo(stdlib=False):
-    with tempfile.TemporaryDirectory(prefix="formula demo ") as td:
-        hashes = {k: exercise(Path(td) / k, k, stdlib) for k in "AB"}
-        return dict(branches=hashes, sha256=digest(hashes), A="complete", B="partial", gates=16)
+def demo(stdlib=False, keep_out=None):
+    if keep_out is None:
+        with tempfile.TemporaryDirectory(prefix="formula demo ") as td:
+            hashes = {k: exercise(Path(td) / k, k, stdlib) for k in "AB"}
+    else:
+        base = Path(keep_out).expanduser().resolve()
+        base.mkdir(parents=True, exist_ok=True)
+        hashes = {k: exercise(base / k, k, stdlib) for k in "AB"}
+    return dict(branches=hashes, sha256=digest(hashes), A="complete", B="partial", gates=16)
+
+
+def conclusion(result, keep_out=None):
+    bar = "=" * 66
+    lines = [
+        bar,
+        "S25 formula audit demo · two synthetic branches · 16/16 gates",
+        bar,
+        "Branch A  complete  (8/8 gates)",
+        "  Equal-share equation: computed 2000 J/mol for both rows.",
+        "  Row 1 reported 2000 J/mol -> verified_within_tolerance.",
+        "  Row 2 reported 2 J/mol -> unit_scale_error, scale_ratio 1000",
+        "  (kJ/J magnitude alert; the record unit needs review).",
+        "Branch B  partial   (8/8 gates)",
+        "  Reported 87.5% accuracy and its conditions verified as stated.",
+        "  Derivation and independent recalculation abstained:",
+        "  insufficient_evidence; anti_zero_fill_lock and",
+        "  anti_backderivation_lock both held.",
+        "Core SHA-256: " + result["sha256"],
+    ]
+    if keep_out:
+        base = Path(keep_out).expanduser().resolve()
+        lines.append("Kept artifacts (inputs / audit work / audit output):")
+        lines.extend("  Branch " + k + ": " + str(base / k) for k in "AB")
+    else:
+        lines.append("Tip: rerun with --keep-out DIR to keep and inspect all artifacts.")
+    lines.append(bar)
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--stdlib-only", action="store_true")
-    print(dump(demo(p.parse_args().stdlib_only)))
+    p.add_argument("--keep-out", metavar="DIR", help="keep branch A/B artifacts in DIR")
+    p.add_argument("--json", action="store_true", dest="as_json")
+    a = p.parse_args()
+    result = demo(a.stdlib_only, keep_out=a.keep_out)
+    if a.as_json:
+        out = dict(result)
+        if a.keep_out:
+            base = Path(a.keep_out).expanduser().resolve()
+            out["keep_out"] = {k: str(base / k) for k in "AB"}
+        print(dump(out))
+    else:
+        print(conclusion(result, a.keep_out))

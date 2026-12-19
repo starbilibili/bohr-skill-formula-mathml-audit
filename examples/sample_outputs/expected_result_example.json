@@ -1,1 +1,29 @@
-{"_example_notice":"ILLUSTRATIVE_SYNTHETIC_EXAMPLE_ONLY","status":"partial","abstained_branches":[{"branch":"recalculation","branch_status":"insufficient_evidence","missing_objects":["individual_predictions"]}]}
+{
+  "_example_notice": "ILLUSTRATIVE_SYNTHETIC_EXAMPLE_ONLY",
+  "branch_a_complete": {
+    "case_id": "synthetic-energy",
+    "status": "complete",
+    "parsed_formulas_count": 4,
+    "numerical_checks_excerpt": [
+      {"case_id": "run1", "formula_id": "EQ_01", "expression": "E/n", "computed_value": "2000", "reported_value": 2000, "reported_unit": "J/mol", "scale_ratio": "1", "diagnosis": "verified_within_tolerance", "evidence_anchor": "D004:D004:P004"},
+      {"case_id": "run2", "formula_id": "EQ_01", "expression": "E/n", "computed_value": "2000", "reported_value": 2, "reported_unit": "J/mol", "scale_ratio": "1000", "diagnosis": "unit_scale_error", "evidence_anchor": "D004:D004:P005"}
+    ],
+    "unit_scale_alert": "1000x kJ/J magnitude difference; review the recorded unit before concluding."
+  },
+  "branch_b_partial": {
+    "case_id": "synthetic-summary",
+    "status": "partial",
+    "parsed_formulas": [],
+    "verified_reported_metrics_and_conditions": [
+      {"evidence_anchor": "D002:D002:P001", "evidence_quote": "The snapshot reports accuracy 87.5% on 80 held-out items."},
+      {"evidence_anchor": "D002:D002:P002", "evidence_quote": "Condition: one fixed split, temperature 0.2. No individual predictions, formula representation or raw observations are available."}
+    ],
+    "abstained_branches": [
+      {"branch": "derivation", "branch_status": "insufficient_evidence", "missing_objects": ["formula", "individual_predictions", "raw_inputs"]},
+      {"branch": "recalculation", "branch_status": "insufficient_evidence", "missing_objects": ["formula", "individual_predictions", "raw_inputs"]}
+    ],
+    "anti_zero_fill_lock": true,
+    "anti_backderivation_lock": true
+  },
+  "deliverables": ["result.json", "formula_audit_report.md", "formula_and_variable_matrix.csv", "derivation_and_recalc_audit.csv", "tool_trace.json", "final_reply_brief.md", "formula_snapshot.json", "repro_formula_audit.py"]
+}

@@ -33,7 +33,24 @@ def boundary(ok):
 def unit_in_quote(u, q):
     if u in ("1", "dimensionless", "fraction"):
         return True
-    return bool(re.search(r"(?<![A-Za-z])" + re.escape(u) + r"(?![A-Za-z/])", q))
+    trans = str.maketrans(
+        {"⁻": "-", "¹": "1", "²": "2", "³": "3", "·": "*", "⋅": "*", "℃": "degC", "°": "deg"}
+    )
+    u = u.translate(trans)
+    q = q.translate(trans)
+    variants = {u}
+    m = re.fullmatch(r"([^/(]+)/\(([^)]+)\)", u) or re.fullmatch(r"([^/]+)/([^/()]+)", u)
+    if m:
+        num, den = m[1], m[2].split("*")
+        for sep in (" ", "*"):
+            for exp in ("^-1", "-1"):
+                tail = sep.join(p + exp for p in den)
+                variants.add(num + sep + tail)
+                if num == "1":
+                    variants.add(tail)
+    return any(
+        re.search(r"(?<![A-Za-z])" + re.escape(v) + r"(?![A-Za-z/])", q) for v in variants
+    )
 
 
 def evaluate(expr, inputs, cross=None):

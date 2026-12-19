@@ -4,6 +4,25 @@ from formula_reconciler import verify_formula_numbers
 from mathml_and_symbol_verifier import locks
 
 
+def refresh_brief(a, inv, candidate, ctx, state, errors):
+    w, o = a.work, a.output
+    try:
+        v = ctx.get(SNAP) or load(w / "formula_snapshot.json")
+        snippet = ctx.get("snippet") or load(w / "reconciled_formula_audit.json")["snippet"]
+        full = candidate["full"]
+        s = render_brief(
+            inv, v, state, full["uncertainty"], full["limitations"], snippet, errors
+        )
+        if not brief_fits(s) or overclaim_scan(s) or verify_formula_numbers(s, dict(inv, **v)):
+            return
+        if candidate["partial_required"] and overclaim_scan(s, r"\bcomplete(?:d)?\b|全部完成"):
+            return
+        locks(s, inv["missing_branch_detected"])
+        write(o / BRIEF, s)
+    except Exception:
+        pass
+
+
 def main(a):
     w, o = a.work, a.output
     path = o / "result.json"
@@ -48,6 +67,7 @@ def main(a):
         c, art = build(inv, r, candidate["append"], candidate["projection"])
         require(c == candidate, "projection drift")
         ctx.update(art)
+        ctx["snippet"] = r["snippet"]
 
     def g3():
         require(
@@ -55,6 +75,8 @@ def main(a):
             and core_hash(ctx[SNAP]) == candidate["full"]["core_sha256"],
             "snapshot drift",
         )
+        if INDEX_FULL_REL in ctx:
+            require(load(o / INDEX_FULL_REL) == ctx[INDEX_FULL_REL], "index snapshot drift")
 
     def g4():
         for k in (MATRIX, AUDIT):
@@ -127,6 +149,24 @@ def main(a):
         downgrade_sha256=sha(path) if errors else None,
     )
     write(prev, report)
+    refresh_brief(a, inv, candidate, ctx, state, errors)
+    required = sorted(
+        {k for group in schema_choices(schema, schema) for s in group for k in as_list(s.get("required"))}
+    )
+    final = load(path)
+    write(
+        w / "partial_diagnostics.json",
+        dict(
+            status=state,
+            stage="audited",
+            gates=gates,
+            blocking_issues=errors,
+            uncomputed_required_fields=[k for k in required if k not in final],
+            next_cmd=""
+            if not errors
+            else 'python3 -B "$S/scripts/skill_runner.py" audit --work "$W"',
+        ),
+    )
     if errors:
         print(dump(errors)[:480], file=sys.stderr)
         sys.exit(2)
