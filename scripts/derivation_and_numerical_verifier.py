@@ -42,9 +42,19 @@ def unit_in_quote(u, q):
     m = re.fullmatch(r"([^/(]+)/\(([^)]+)\)", u) or re.fullmatch(r"([^/]+)/([^/()]+)", u)
     if m:
         num, den = m[1], m[2].split("*")
+        if len(den) > 1:
+            variants.add(num + "/" + "/".join(den))
         for sep in (" ", "*"):
             for exp in ("^-1", "-1"):
-                tail = sep.join(p + exp for p in den)
+                parts = []
+                for p in den:
+                    if "^" in p:
+                        base_u, pw = p.split("^", 1)
+                        inv_pw = pw[1:] if pw.startswith("-") else "-" + pw
+                        parts.append(base_u + ("^" if exp.startswith("^") else "") + inv_pw)
+                    else:
+                        parts.append(p + exp)
+                tail = sep.join(parts)
                 variants.add(num + sep + tail)
                 if num == "1":
                     variants.add(tail)

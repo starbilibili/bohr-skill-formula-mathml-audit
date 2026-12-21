@@ -1,6 +1,6 @@
 from common import *
 from harness_core.bootstrap_skeleton import bootstrap_outputs
-from mathml_ast import extract_xml
+from mathml_ast import extract_xml, extract_latex
 
 
 def role(p):
@@ -182,7 +182,11 @@ def parse(p, a, stdlib):
                 issues.append("corrupt_reference")
             return [], [], tables
         pages = text.split("\f")
-    return paragraph_chunks(pages, doc, ext), [], tables
+    chunks = paragraph_chunks(pages, doc, ext)
+    forms = []
+    if ext in (".tex", ".md", ".txt") and a["role"] in ("paper", "publisher", "material"):
+        forms = extract_latex("\f".join(pages), doc, chunks, a["role"] == "catalog")
+    return chunks, forms, tables
 
 
 def files(root):

@@ -123,13 +123,20 @@ def scale_alerts(checks):
     out = []
     for x in checks:
         ratio = x.get("scale_ratio")
-        if x.get("diagnosis") == "unit_scale_error" and ratio:
+        diag = x.get("diagnosis")
+        if diag == "unit_scale_error" and ratio:
             label = " (kJ/J)" if str(ratio).split(".")[0] == "1000" else ""
             out.append(f"> **⚠️ {ratio}× 单位量级告警{label}**")
             out.append(
                 f"> {x['case_id']}: computed_value={x.get('computed_value')} {x.get('reported_unit', '')}"
-                f" vs reported_value={x.get('reported_value')}；scale_ratio={ratio}；diagnosis={x['diagnosis']}。"
+                f" vs reported_value={x.get('reported_value')}；scale_ratio={ratio}；diagnosis={diag}。"
                 "请核查记录单位（如 kJ 与 J）后再下结论。"
+            )
+        elif diag in ("sign_error", "magnitude_mismatch"):
+            out.append(f"> **⚠️ 复算异常告警 ({diag})**")
+            out.append(
+                f"> {x['case_id']}: computed_value={x.get('computed_value')} {x.get('reported_unit', '')}"
+                f" vs reported_value={x.get('reported_value')}；diagnosis={diag}。"
             )
     return out
 
@@ -183,40 +190,46 @@ def _clip_str(value, limit):
     return value
 
 
-def _slim_item(key, item, aggressive=False):
+def _slim_item(key, item, aggressive=False, ultra=False):
     if not isinstance(item, dict):
-        return _clip_str(item, 180 if aggressive else 280)
+        return _clip_str(item, 90 if ultra else (180 if aggressive else 280))
     if key == "parsed_formulas":
         drop = {"ast", "tex_math"}
         if aggressive:
-            drop |= {"structure_signature", "sec_id", "label"}
+            drop |= {"structure_signature", "sec_id", "label", "tex_comparison"}
+        if ultra:
+            drop |= {"catalog", "issue"}
         row = {k: v for k, v in item.items() if k not in drop}
         if "latex" in row:
-            row["latex"] = _clip_str(row["latex"], 140 if aggressive else 260)
+            row["latex"] = _clip_str(row["latex"], 80 if ultra else (140 if aggressive else 260))
         return row
     if key == "variable_table":
         drop = (
             {"evidence_quote"}
             if not aggressive
-            else {"evidence_quote", "basis", "doc_id", "source_id", "paragraph_id"}
+            else {"evidence_quote", "basis", "doc_id", "source_id", "paragraph_id", "evidence_anchor"}
         )
+        if ultra:
+            drop |= {"range", "unit", "definition"}
         row = {k: v for k, v in item.items() if k not in drop}
         for field in ("definition", "basis"):
             if field in row:
-                row[field] = _clip_str(row[field], 120 if aggressive else 200)
+                row[field] = _clip_str(row[field], 70 if ultra else (120 if aggressive else 200))
         return row
     if key == "derivation_chains":
         drop = (
             {"evidence_quote"}
             if not aggressive
-            else {"evidence_quote", "assumptions", "approximations", "boundary_conditions", "depends_on"}
+            else {"evidence_quote", "assumptions", "approximations", "boundary_conditions", "depends_on", "evidence_anchor"}
         )
+        if ultra:
+            drop |= {"operation"}
         row = {k: v for k, v in item.items() if k not in drop}
         if "operation" in row:
-            row["operation"] = _clip_str(row["operation"], 120 if aggressive else 200)
+            row["operation"] = _clip_str(row["operation"], 70 if ultra else (120 if aggressive else 200))
         for field in ("assumptions", "approximations", "boundary_conditions"):
             if isinstance(row.get(field), list):
-                row[field] = [_clip_str(x, 100) for x in row[field][:3]]
+                row[field] = [_clip_str(x, 60 if ultra else 100) for x in row[field][: (1 if ultra else 3)]]
         return row
     if key == "numerical_checks":
         drop = {"intermediates", "evidence_quote"}
@@ -229,6 +242,8 @@ def _slim_item(key, item, aggressive=False):
                 "order_of_magnitude_diff",
                 "evidence_anchor",
             }
+        if ultra:
+            drop |= {"scale_ratio", "reported_unit"}
         row = {k: v for k, v in item.items() if k not in drop}
         if not aggressive and isinstance(row.get("inputs"), dict):
             row["inputs"] = {
@@ -242,8 +257,10 @@ def _slim_item(key, item, aggressive=False):
         return row
     if key == "verified_reported_metrics_and_conditions":
         row = dict(item)
+        if ultra:
+            row = {k: v for k, v in row.items() if k in ("evidence_anchor", "evidence_quote", "metric", "value", "condition")}
         if "evidence_quote" in row:
-            row["evidence_quote"] = _clip_str(row["evidence_quote"], 120 if aggressive else 200)
+            row["evidence_quote"] = _clip_str(row["evidence_quote"], 70 if ultra else (120 if aggressive else 200))
         return row
     if key == "review_changes":
         if aggressive:
@@ -253,24 +270,24 @@ def _slim_item(key, item, aggressive=False):
     if key == "claims":
         row = dict(item)
         if "text" in row:
-            row["text"] = _clip_str(row["text"], 140 if aggressive else 220)
+            row["text"] = _clip_str(row["text"], 80 if ultra else (140 if aggressive else 220))
         if isinstance(row.get("evidence_anchors"), list):
-            row["evidence_anchors"] = row["evidence_anchors"][:4]
+            row["evidence_anchors"] = row["evidence_anchors"][: (1 if ultra else 4)]
         return row
     if key == "workflow_responses":
         row = dict(item)
         if "response" in row:
-            row["response"] = _clip_str(row["response"], 140 if aggressive else 220)
+            row["response"] = _clip_str(row["response"], 80 if ultra else (140 if aggressive else 220))
         return row
     if key == "sources":
         row = dict(item)
         if isinstance(row.get("issues"), list):
-            row["issues"] = row["issues"][:3]
+            row["issues"] = row["issues"][: (1 if ultra else 3)]
         return row
     return item
 
 
-def _prioritized_slice(key, rows, limit):
+def _prioritized_slice(key, rows, limit, priority_formulas=()):
     if len(rows) <= limit:
         return rows
     if key == "numerical_checks":
@@ -281,10 +298,23 @@ def _prioritized_slice(key, rows, limit):
             ),
         )
         return ordered[:limit]
+    if key in ("parsed_formulas", "variable_table") and priority_formulas:
+        pset = set(priority_formulas)
+        ordered = sorted(
+            rows,
+            key=lambda x: (0 if isinstance(x, dict) and x.get("formula_id") in pset else 1),
+        )
+        return ordered[:limit]
+    if key == "derivation_chains":
+        ordered = sorted(
+            rows,
+            key=lambda x: (0 if isinstance(x, dict) and x.get("status") != "verified" else 1),
+        )
+        return ordered[:limit]
     return rows[:limit]
 
 
-def compact_result_for_budget(result, schema, raw_bytes):
+def compact_result_for_budget(result, schema, raw_bytes, emit_index=True):
     out = copy.deepcopy(result)
     required = {
         k
@@ -292,6 +322,11 @@ def compact_result_for_budget(result, schema, raw_bytes):
         for s in group
         for k in as_list(s.get("required"))
     }
+    priority_formulas = tuple(
+        x.get("formula_id")
+        for x in as_list(result.get("numerical_checks"))
+        if isinstance(x, dict) and x.get("diagnosis") != "verified_within_tolerance" and x.get("formula_id")
+    )
 
     def valid(cand):
         return not validate_against_contract(cand, schema)
@@ -302,30 +337,29 @@ def compact_result_for_budget(result, schema, raw_bytes):
         return (cand, True) if valid(cand) else (cur, False)
 
     def try_drop(cur, key):
-        if key not in cur or key in required or key in CORE_PROTECTED or key == "index_refs":
+        if key not in cur or key in required or key in CORE_PROTECTED or key in DETAIL_ARRAYS or key == "index_refs":
             return cur, False
         cand = dict(cur)
         del cand[key]
         return (cand, True) if valid(cand) else (cur, False)
 
     counts = {k: len(result[k]) for k in DETAIL_ARRAYS if isinstance(result.get(k), list)}
-    index_ref = {
-        "result_full": INDEX_FULL_REL,
-        "formula_snapshot": SNAP,
-        "formula_audit_report": REPORT,
-        "matrix_csv": MATRIX,
-        "audit_csv": AUDIT,
-        "compacted": True,
-        "original_bytes": raw_bytes,
-        "full_counts": counts,
-    }
-    out, _ = try_set(out, "index_refs", index_ref)
-    if isinstance(out.get("change_records"), list):
-        out, _ = try_set(
-            out,
-            "change_records",
-            out["change_records"] + ["result_compacted_to_" + INDEX_FULL_REL],
-        )
+    if emit_index:
+        index_ref = {
+            "result_full": INDEX_FULL_REL,
+            "formula_snapshot": SNAP,
+            "formula_audit_report": REPORT,
+            "matrix_csv": MATRIX,
+            "audit_csv": AUDIT,
+            "compacted": True,
+            "original_bytes": raw_bytes,
+            "full_counts": counts,
+        }
+        out, _ = try_set(out, "index_refs", index_ref)
+        if isinstance(out.get("change_records"), list):
+            marker = "result_compacted_to_" + INDEX_FULL_REL
+            if marker not in out["change_records"]:
+                out, _ = try_set(out, "change_records", out["change_records"] + [marker])
 
     def sync_missing_audit(cur):
         mba = cur.get("missing_branch_audit")
@@ -341,9 +375,19 @@ def compact_result_for_budget(result, schema, raw_bytes):
         if isinstance(slim_mba.get("abstained_branches"), list) and "abstained_branches" in cur:
             slim_mba["abstained_branches"] = cur["abstained_branches"]
         cur, ok = try_set(cur, "missing_branch_audit", slim_mba)
-        if not ok and isinstance(slim_mba.get("verified_reported_metrics_and_conditions"), list):
-            slim_mba["verified_reported_metrics_and_conditions"] = []
+        if not ok and isinstance(slim_mba.get("verified_reported_metrics_and_conditions"), list) and slim_mba["verified_reported_metrics_and_conditions"]:
+            slim_mba["verified_reported_metrics_and_conditions"] = slim_mba["verified_reported_metrics_and_conditions"][:1]
             cur, _ = try_set(cur, "missing_branch_audit", slim_mba)
+        return cur
+
+    def finalize(cur):
+        if emit_index and isinstance(cur.get("index_refs"), dict):
+            ref = dict(cur["index_refs"])
+            ref["retained_counts"] = {k: len(cur[k]) for k in DETAIL_ARRAYS if isinstance(cur.get(k), list)}
+            cand, ok = try_set(cur, "index_refs", ref)
+            if ok and _packed_utf8_bytes(cand) <= RESULT_BYTE_LIMIT:
+                cur = cand
+        require(_packed_utf8_bytes(cur) <= RESULT_BYTE_LIMIT, f"compacted result exceeds {RESULT_BYTE_LIMIT} B")
         return cur
 
     for aggressive in (False, True):
@@ -353,57 +397,70 @@ def compact_result_for_budget(result, schema, raw_bytes):
                 if key == "verified_reported_metrics_and_conditions":
                     out = sync_missing_audit(out)
                 if _packed_utf8_bytes(out) <= RESULT_TARGET_BYTES:
-                    return out
+                    return finalize(out)
         out = sync_missing_audit(out)
         if _packed_utf8_bytes(out) <= RESULT_TARGET_BYTES:
-            return out
+            return finalize(out)
 
-    for limit in (16, 8, 4, 2, 1):
+    for limit in (32, 16, 8, 4, 2, 1):
         for key in DETAIL_ARRAYS:
             if isinstance(out.get(key), list) and len(out[key]) > limit:
-                out, _ = try_set(out, key, _prioritized_slice(key, out[key], limit))
+                out, _ = try_set(out, key, _prioritized_slice(key, out[key], limit, priority_formulas))
                 if key == "verified_reported_metrics_and_conditions":
                     out = sync_missing_audit(out)
                 if _packed_utf8_bytes(out) <= RESULT_TARGET_BYTES:
-                    return out
+                    return finalize(out)
 
     for key in ("claims", "workflow_responses", "sources", "advisory_issues", "blocking_issues"):
         if isinstance(out.get(key), list) and out[key]:
             out, _ = try_set(out, key, [_slim_item(key, x, True) for x in out[key]])
             if _packed_utf8_bytes(out) <= RESULT_TARGET_BYTES:
-                return out
+                return finalize(out)
     for limit in (12, 4, 1):
         for key in ("claims", "workflow_responses", "advisory_issues", "blocking_issues", "sources"):
             if isinstance(out.get(key), list) and len(out[key]) > limit:
                 out, _ = try_set(out, key, out[key][:limit])
                 if _packed_utf8_bytes(out) <= RESULT_TARGET_BYTES:
-                    return out
-    for key in DETAIL_ARRAYS:
-        if key not in required and isinstance(out.get(key), list) and out[key]:
-            out, ok = try_set(out, key, [])
-            if not ok:
-                out, _ = try_drop(out, key)
+                    return finalize(out)
+
+    for key in (*DETAIL_ARRAYS, "claims", "workflow_responses", "sources"):
+        if isinstance(out.get(key), list) and out[key]:
+            out, _ = try_set(out, key, [_slim_item(key, x, True, ultra=True) for x in out[key]])
             if key == "verified_reported_metrics_and_conditions":
                 out = sync_missing_audit(out)
             if _packed_utf8_bytes(out) <= RESULT_TARGET_BYTES:
-                return out
+                return finalize(out)
+
     for key in list(out):
-        if key not in CORE_PROTECTED and key not in required and key != "index_refs":
-            if _packed_utf8_bytes(out[key]) > 2000:
+        if key not in CORE_PROTECTED and key not in required and key not in DETAIL_ARRAYS and key != "index_refs":
+            if _packed_utf8_bytes(out[key]) > 1500:
                 out, _ = try_drop(out, key)
                 if _packed_utf8_bytes(out) <= RESULT_TARGET_BYTES:
-                    return out
+                    return finalize(out)
+
     for key in ("uncertainty", "limitations", "change_records"):
         if isinstance(out.get(key), list) and out[key]:
-            kept = [_clip_str(x, 200) for x in out[key][:4]]
-            if key == "change_records" and "result_compacted_to_" + INDEX_FULL_REL not in kept:
-                kept.append("result_compacted_to_" + INDEX_FULL_REL)
+            kept = [_clip_str(x, 140) for x in out[key][:4]]
+            if emit_index and key == "change_records":
+                marker = "result_compacted_to_" + INDEX_FULL_REL
+                if marker not in kept:
+                    kept = kept[:3] + [marker]
             out, _ = try_set(out, key, kept)
             if _packed_utf8_bytes(out) <= RESULT_TARGET_BYTES:
-                return out
-    if isinstance(out.get("summary"), str) and len(out["summary"]) > 600:
-        out, _ = try_set(out, "summary", _clip_str(out["summary"], 400))
-    return out
+                return finalize(out)
+
+    if isinstance(out.get("summary"), str) and len(out["summary"]) > 400:
+        out, _ = try_set(out, "summary", _clip_str(out["summary"], 350))
+    return finalize(out)
+
+
+def bounded_downgrade(obj, schema, errors):
+    dg = downgrade(obj, schema, [str(e)[:180] for e in errors[:8]])
+    raw_bytes = _packed_utf8_bytes(dg)
+    if raw_bytes <= RESULT_BYTE_LIMIT:
+        return dg
+    return compact_result_for_budget(dg, schema, raw_bytes, emit_index=False)
+
 
 def build(inv, r, append, projection):
     v = r["snapshot"]
@@ -447,12 +504,12 @@ def build(inv, r, append, projection):
     obj["advisory_issues"] = notes + v.get("advisory_issues", [])
     require(obj["uncertainty"], "record uncertainty")
     values = template_backfill({**p["contract_values"], **projection}, obj)
-    for k in values.keys() & obj.keys():
+    for k in sorted(values.keys() & obj.keys()):
         require(values[k] == obj[k] or k == "summary", "protected field " + k)
     result = project(
         with_status({**obj, **values}, schema, not partial), schema, r["snippet"].splitlines()[0]
     )
-    raw_bytes = _json_utf8_bytes(result)
+    raw_bytes = _packed_utf8_bytes(result)
     full_result = None
     if raw_bytes > RESULT_BYTE_LIMIT:
         full_result = copy.deepcopy(result)
@@ -584,7 +641,7 @@ def main(a):
     candidate, art = build(inv, r, a.append_missing_claims, projection)
     write(w / "candidate.json", candidate)
     schema, _ = contract(inv["case"])
-    write(o / "result.json", downgrade(candidate["result"], schema, ["pending gates"]))
+    write(o / "result.json", bounded_downgrade(candidate["result"], schema, ["pending gates"]))
     for k, x in art.items():
         write(o / k, x)
     log = TraceLogger(w)

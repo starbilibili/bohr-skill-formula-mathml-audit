@@ -167,18 +167,60 @@ def cmd_inventory(args, ctx):
     return 0
 
 
-def first_symbol(ast):
-    queue = [ast]
-    while queue:
-        n = queue.pop(0)
-        if not isinstance(n, dict):
-            continue
-        if str(n.get("tag", "")).lower() == "mi":
-            t = (n.get("text") or "").strip()
-            if re.fullmatch(r"[A-Za-zα-ωΑ-Ω][A-Za-z0-9_]{0,11}", t):
-                return t
-        queue.extend(n.get("children") or [])
-    return ""
+_FUNC_WORDS = frozenset({"ln", "log", "log10", "exp", "sqrt", "sin", "cos", "tan", "min", "max", "abs", "lim", "sum", "prod", "int", "det", "dim"})
+
+
+def extract_symbols(ast, latex=""):
+    found = []
+
+    def add(tok):
+        tok = (tok or "").strip()
+        if not tok or tok.lower() in _FUNC_WORDS:
+            return
+        if tok not in found:
+            found.append(tok)
+
+    def flat_text(node):
+        if not isinstance(node, dict):
+            return ""
+        parts = [node.get("text") or ""]
+        for c in node.get("children") or []:
+            parts.append(flat_text(c))
+            parts.append(c.get("tail") or "")
+        return "".join(parts).strip()
+
+    def walk(node):
+        if not isinstance(node, dict):
+            return
+        tag = str(node.get("tag", "")).lower()
+        ch = node.get("children") or []
+        if tag in ("msub", "msup", "msubsup") and len(ch) >= 2:
+            base_t = flat_text(ch[0])
+            sub_t = flat_text(ch[1])
+            if re.fullmatch(r"[A-Za-zα-ωΑ-Ω][A-Za-z0-9_]{0,11}", base_t) and re.fullmatch(r"[A-Za-z0-9,]{1,10}", sub_t):
+                sep = "_" if tag != "msup" else "^"
+                add(f"{base_t}{sep}{sub_t}")
+                add(base_t)
+                return
+        if tag == "mi":
+            t = (node.get("text") or "").strip()
+            if re.fullmatch(r"[A-Za-zα-ωΑ-Ω][A-Za-z0-9_]{0,15}", t):
+                add(t)
+        for c in ch:
+            walk(c)
+
+    if isinstance(ast, dict) and ast.get("tag") != "latex":
+        walk(ast)
+    if not found and latex:
+        cleaned = re.sub(r"\\(?:frac|dfrac|tfrac|sqrt|text|mathrm|mathbf|left|right|begin|end|cdot|times|aligned|cases|pmatrix|bmatrix|vec|hat|bar|overline|tilde|overrightarrow)\b", " ", latex)
+        for m in re.findall(r"\\[A-Za-z]+|[A-Za-zα-ωΑ-Ω][A-Za-z0-9_]{0,11}", cleaned):
+            add(m)
+    return found[:12]
+
+
+def first_symbol(ast, latex=""):
+    syms = extract_symbols(ast, latex)
+    return syms[0] if syms else ""
 
 
 def emit_skeletons(w, inv):
@@ -197,7 +239,7 @@ def emit_skeletons(w, inv):
     bindings = []
     if not missing:
         for f in pub:
-            sym = first_symbol(f.get("ast"))
+            sym = first_symbol(f.get("ast"), f.get("latex", ""))
             if not sym:
                 continue
             row = dict(
@@ -258,24 +300,101 @@ def emit_skeletons(w, inv):
     )
     payload_schema = load(ROOT / "schemas/formula_audit_payload.schema.json")
     plan_schema = load(ROOT / "schemas/formula_audit_plan.schema.json")
+    non_bridge_chunks = [c for c in inv["paragraph_chunks"] if "~" not in c.get("paragraph_id", "")]
+    seen_anchors = set()
+    formula_details = []
+    for f in pub[:20]:
+        a = anchor_for(f)
+        seen_anchors.add(a)
+        formula_details.append(
+            dict(
+                formula_id=f["formula_id"],
+                doc_id=f["doc_id"],
+                source_id=f["source_id"],
+                paragraph_id=f["paragraph_id"],
+                anchor=a,
+                latex=f.get("latex", ""),
+                tex_comparison=f.get("tex_comparison", ""),
+                symbols=extract_symbols(f.get("ast"), f.get("latex", "")),
+                text=(chunks[a]["text"][:700] if a in chunks else ""),
+            )
+        )
+    extra_anchors = [
+        dict(anchor=c["anchor"], quote=c["text"][:280])
+        for c in (non_bridge_chunks or inv["paragraph_chunks"])
+        if c["anchor"] not in seen_anchors
+    ][:10]
+    tables_summary = [
+        dict(
+            table_id=t["table_id"],
+            name=t["name"],
+            columns=list(t["rows"][0]) if t.get("rows") else [],
+            rows=t["rows"][1:12],
+        )
+        for t in inv["tables"][:6]
+    ]
+    first_f = pub[0] if pub else {}
     hints = dict(
         case_id=inv["case_id"],
         missing_branch_detected=missing,
-        formula_triples=triples,
-        evidence_anchors=[
-            dict(anchor=c["anchor"], quote=c["text"][:120]) for c in inv["paragraph_chunks"][:16]
-        ],
+        formula_details=formula_details,
+        tables_summary=tables_summary,
+        extra_anchors=extra_anchors,
         units=sorted(RULES["unit_dimensions_and_conversions"]),
         definition_tiers=RULES["variable_definition_tiers"],
         claim_categories=payload_schema["properties"]["claims"]["items"]["properties"]["category"]["enum"],
-        plan_required=plan_schema["required"],
-        payload_required=payload_schema["required"],
-        contract_required_fields=required_fields(contract(case)[0]),
-        item_schemas={
-            k: plan_schema["properties"][k]["items"]
-            for k in ("variable_bindings", "derivation_steps", "substitution_cases", "reported_metrics")
-        },
-        claim_item_schema=payload_schema["properties"]["claims"]["items"],
+        extra_contract_fields=[k for k in required_fields(contract(case)[0]) if k not in {"case_id","status","summary","sources","parsed_formulas","variable_table","derivation_chains","numerical_checks","missing_branch_audit","conservation_summary","claims","workflow_responses","uncertainty","limitations","change_records","core_sha256","advisory_issues","blocking_issues","verified_reported_metrics_and_conditions","abstained_branches","missing_branch_detected","anti_zero_fill_lock","anti_backderivation_lock","catalog_links","review_changes"}],
+        rules=dict(
+            explicit="definition & symbol & non-unreported unit/range must appear in evidence_quote; variable_bindings[].paragraph_id MUST match evidence_anchor paragraph_id (the definition paragraph, even if different from the formula paragraph)",
+            inferred="needs basis + anchor + quote",
+            substitution="expression uses + - * / ** sqrt ln log log10 exp abs min max; omit computed_value",
+            derivation="step_id, from_formula_ids, to_formula_id, depends_on, operation, assumptions, approximations, boundary_conditions, evidence_anchor, evidence_quote",
+            payload="Leave contract_values={} unless extra_contract_fields is non-empty! Never put change_records, summary, status, sources, or parsed_formulas inside contract_values.",
+            draft="every non-heading line cites [C1]; numbers/counts match verified snapshot or quote",
+        ),
+        examples=dict(
+            binding=dict(
+                doc_id=first_f.get("doc_id", "D001"),
+                source_id=first_f.get("source_id", "paper"),
+                paragraph_id=first_f.get("paragraph_id", "par1"),
+                formula_id=first_f.get("formula_id", "EQ_01"),
+                symbol=first_symbol(first_f.get("ast"), first_f.get("latex", "")) or "x",
+                definition_tier="explicit_in_paper",
+                definition="literal substring",
+                unit="J/mol",
+                range="positive",
+                evidence_anchor=first_anchor,
+                evidence_quote="literal substring",
+            ),
+            step=dict(
+                step_id="S01",
+                from_formula_ids=[first_f.get("formula_id", "EQ_01")],
+                to_formula_id="EQ_02",
+                depends_on=[],
+                operation="Rearrange algebraically.",
+                assumptions=["constant temperature"],
+                approximations=[],
+                boundary_conditions=["m > 0"],
+                evidence_anchor=first_anchor,
+                evidence_quote="literal substring",
+            ),
+            sub=dict(
+                case_id="run1",
+                formula_id=first_f.get("formula_id", "EQ_01"),
+                expression="H / m",
+                inputs={"H": {"value": 9, "unit": "kJ/mol"}, "m": {"value": 3, "unit": "1"}},
+                reported_value=3000,
+                reported_unit="J/mol",
+                evidence_anchor=first_anchor,
+                evidence_quote="literal substring",
+            ),
+            claim=dict(
+                claim_id="C1",
+                category="numerical_and_dimensional_verification",
+                text="Verified finding with explicit scope.",
+                evidence_anchors=[first_anchor] if first_anchor else [],
+            ),
+        ),
     )
     for obj in (plan_skel, payload_skel, hints):
         hits = has_placeholder_guard(obj)
@@ -612,14 +731,25 @@ def cmd_run_auto(args, ctx):
     w, i, o, mgr = ctx
     st = mgr.load() if mgr.exists() else {}
     done = set(st.get("completed_steps") or [])
-    start = normalize_step_name(args.resume_from) if args.resume_from else next((s for s in STEPS if s not in done), "audit")
+    plan_path = args.plan or (str(w / "plan.json") if (w / "plan.json").exists() else (str(w / PLAN_FILE) if (w / PLAN_FILE).exists() else None))
+    if args.resume_from:
+        start = normalize_step_name(args.resume_from)
+    else:
+        start = next((s for s in STEPS if s not in done), "audit")
+        if plan_path and Path(plan_path).is_file():
+            lock_path = w / "formula_plan_lock.json"
+            if not lock_path.is_file() or load(Path(plan_path)) != load(lock_path).get("plan"):
+                if STEPS.index(start) > STEPS.index("plan"):
+                    start = "plan"
+        if (args.payload or args.draft) and STEPS.index(start) > STEPS.index("reconcile"):
+            start = "reconcile"
     idx = STEPS.index(start)
-    plan_path = args.plan or (str(w / PLAN_FILE) if (w / PLAN_FILE).exists() else (str(w / "plan.json") if (w / "plan.json").exists() else None))
+    exec_plan = plan_path if (start == "execute" and plan_path and Path(plan_path).is_file()) else None
     seq = [
         ("bootstrap", cmd_bootstrap, dict()),
         ("inventory", cmd_inventory, dict(bootstrap=True, stdlib_only=args.stdlib_only)),
         ("plan", cmd_plan, dict(emit_skeleton=False, plan=plan_path)),
-        ("execute", cmd_execute, dict(review_overlay=args.review_overlay, stdlib_only=args.stdlib_only, resume_from=None, rollback_to=None, plan=None)),
+        ("execute", cmd_execute, dict(review_overlay=args.review_overlay, stdlib_only=args.stdlib_only, resume_from=None, rollback_to=None, plan=exec_plan)),
         ("reconcile", cmd_reconcile, dict(payload=args.payload, draft=args.draft, scaffold_draft=False)),
         ("compile", cmd_compile, dict(projection=args.projection, draft_report=None, no_append_missing_claims=False)),
         ("audit", cmd_audit, dict()),
@@ -631,7 +761,27 @@ def cmd_run_auto(args, ctx):
             rc = cmd_plan(argparse.Namespace(emit_skeleton=True, plan=None), ctx)
             if rc:
                 return rc
-            print(trunc(dump(dict(step="run-auto", paused="plan_authoring", next_cmd=next_cmd("plan", ' --plan "$W/plan.json"')))))
+            inv = load(w / "formula_inventory.json")
+            pub = [f for f in inv["formulas"] if not f.get("catalog") and f.get("latex")]
+            summary_view = dict(
+                step="run-auto",
+                paused="plan_authoring",
+                case_id=inv["case_id"],
+                missing_branch_detected=inv["missing_branch_detected"],
+                formulas=[
+                    dict(
+                        formula_id=f["formula_id"],
+                        anchor=f"{f['doc_id']}:{f['source_id']}:{f['paragraph_id']}",
+                        latex=f.get("latex", "")[:80],
+                        symbols=extract_symbols(f.get("ast"), f.get("latex", "")),
+                    )
+                    for f in pub[:8]
+                ],
+                tables=[dict(table_id=t["table_id"], name=t["name"], columns=t["rows"][0] if t.get("rows") else []) for t in inv["tables"][:5]],
+                files=["plan_skeleton.json", "payload_skeleton.json", "skeleton_hints.json", "draft_scaffold.md"],
+                next_cmd='python3 -B "$S/scripts/skill_runner.py" run-auto --work "$W" --plan "$W/plan.json" --payload "$W/payload.json" --draft "$W/draft.md" --resume-from plan',
+            )
+            print(trunc(dump(summary_view)))
             return 0
         rc = fn(argparse.Namespace(**kw), ctx)
         if rc:

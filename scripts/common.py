@@ -1384,7 +1384,14 @@ def fallback(a, exc):
             candidate = load(w / "candidate.json")
             if any(row.get("candidate") == digest(candidate) for row in TraceLogger(w).rows()):
                 obj = candidate["result"]
-        write(result, downgrade(obj, schema, errors))
+        dg = downgrade(obj, schema, errors)
+        if len((dump(dg) + "\n").encode("utf-8")) > 72000:
+            try:
+                from contract_compiler import compact_result_for_budget, _packed_utf8_bytes
+                dg = compact_result_for_budget(dg, schema, _packed_utf8_bytes(dg), emit_index=False)
+            except Exception:
+                pass
+        write(result, dg)
         record["downgrade_sha256"] = sha(result)
     write(path, record)
 

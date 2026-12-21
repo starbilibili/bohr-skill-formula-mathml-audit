@@ -202,7 +202,120 @@ def comparison_tex(tex):
     tex = re.sub(r"\\(?:left|right)(?![a-zA-Z])", "", tex)
     tex = re.sub(r"\\mathrm(?=\s*\{)", r"\\text", tex)
     tex = re.sub(r"\s+", "", tex)
+    tex = re.sub(r"\{([A-Za-z]+)\}(?=[_^])", r"\1", tex)
     return re.sub(r"([_^])\{([a-zA-Z0-9])\}", r"\1\2", tex)
+
+
+
+STD_TEX_MACROS = {
+    r"\dd": "d",
+    r"\bm": r"\mathbf",
+    r"\vec": r"\overrightarrow",
+    r"\dfrac": r"\frac",
+    r"\tfrac": r"\frac",
+}
+
+
+def parse_tex_macros(text):
+    macros = dict(STD_TEX_MACROS)
+    for m in re.finditer(r"\\(?:newcommand|renewcommand|def)\s*\{?(\\[A-Za-z]+)\}?\s*(?:\[0\])?\s*\{([^{}]{1,120})\}", text):
+        macros[m[1]] = m[2].strip()
+    return macros
+
+
+def expand_latex_macros(tex, macros=None):
+    out = tex.strip()
+    table = dict(STD_TEX_MACROS, **(macros or {}))
+    for k, v in sorted(table.items(), key=lambda kv: -len(kv[0])):
+        out = re.sub(re.escape(k) + r"(?![A-Za-z])", lambda _: v, out)
+    return out
+
+
+def latex_structure_signature(tex):
+    def depth_of(s):
+        d = m = 0
+        for ch in s:
+            if ch == "{":
+                d += 1
+                m = max(m, d)
+            elif ch == "}":
+                d = max(0, d - 1)
+        return max(1, m + 1)
+
+    greek_map = {v: k for k, v in RULES["greek_unicode_map"].items() if v.startswith("\\")}
+    greeks = [greek_map[m] for m in re.findall(r"\\[A-Za-z]+", tex) if m in greek_map]
+    greeks += [c for c in tex if c in RULES["greek_unicode_map"]]
+    sub_sup = re.findall(r"[_^](?:\{([^{}]+)\}|([A-Za-z0-9]))", tex)
+    return {
+        "frac_count": len(re.findall(r"\\[dt]?frac\b", tex)),
+        "sub_count": tex.count("_"),
+        "sup_count": tex.count("^"),
+        "msubsup_count": len(re.findall(r"_[^{}\s]+\^[^{}\s]+|_\{[^{}]+\}\^\{[^{}]+\}", tex)),
+        "sqrt_count": len(re.findall(r"\\sqrt\b(?!\[)", tex)),
+        "root_count": len(re.findall(r"\\sqrt\[", tex)),
+        "munderover_count": len(re.findall(r"\\(?:sum|int|oint|prod)\b", tex)),
+        "under_count": len(re.findall(r"\\(?:underset|lim_)\b", tex)),
+        "over_count": len(re.findall(r"\\(?:overset|hat|bar|overline|tilde|vec|dot|ddot)\b", tex)),
+        "mfenced_count": len(re.findall(r"\\left\b", tex)),
+        "mtable_count": len(re.findall(r"\\begin\{(?:aligned|matrix|bmatrix|pmatrix|vmatrix|cases|array)\}", tex)),
+        "multiscripts_count": 0,
+        "max_nesting_depth": depth_of(tex),
+        "greek_tokens": greeks,
+        "sub_sup_tokens": [a or b for a, b in sub_sup],
+    }
+
+
+def extract_latex(text, doc_id, chunks=None, catalog=False):
+    macros = parse_tex_macros(text)
+    cleaned = re.sub(r"(?is)\b(?:references|bibliography|参考文献)\b.*", "", text)
+    pat = re.compile(
+        r"(?s)\\begin\{(equation\*?|align\*?|gather\*?)\}(.*?)\\end\{\1\}"
+        r"|\$\$(.+?)\$\$"
+        r"|\\\[(.+?)\\\]"
+    )
+    forms = []
+    chunk_rows = chunks or []
+    for idx, m in enumerate(pat.finditer(cleaned), 1):
+        raw = (m[2] if m[1] else (m[3] if m[3] is not None else m[4])).strip()
+        if not raw or len(raw) > 2000:
+            continue
+        lbl = re.search(r"\\label\{([^}]+)\}", raw)
+        fid = lbl[1] if lbl else f"L{idx:03}"
+        body = re.sub(r"\\label\{[^}]+\}", "", raw).strip()
+        latex = expand_latex_macros(body, macros)
+        if not latex:
+            continue
+        pid = "P001"
+        src = doc_id
+        if chunk_rows:
+            pre = cleaned[: m.start()].splitlines()
+            tail_line = pre[-1].strip() if pre else ""
+            for ch in chunk_rows:
+                if body[:30] in ch["text"] or (tail_line and tail_line[:30] in ch["text"]):
+                    pid = ch["paragraph_id"]
+                    src = ch["source_id"]
+                    break
+            else:
+                pid = chunk_rows[0]["paragraph_id"]
+                src = chunk_rows[0]["source_id"]
+        forms.append(
+            dict(
+                source_id=src,
+                paragraph_id=pid,
+                sec_id="",
+                formula_id=fid,
+                doc_id=doc_id,
+                label=fid,
+                catalog=catalog,
+                representation="latex_source",
+                ast={"tag": "latex", "attributes": {}, "text": latex, "children": []},
+                tex_math=body,
+                latex=latex,
+                structure_signature=latex_structure_signature(latex),
+                tex_comparison="latex_source",
+            )
+        )
+    return forms
 
 
 def extract_xml(text, doc_id, catalog=False):
@@ -277,18 +390,28 @@ def extract_xml(text, doc_id, catalog=False):
                 tex_math=tex,
             )
             try:
-                require(t == "math", "no MathML")
-                latex = render(e)
-                require(latex, "empty math")
-                row.update(
-                    latex=latex,
-                    structure_signature=structure_signature(e),
-                    tex_comparison=(
-                        "match" if comparison_tex(tex) == comparison_tex(latex) else "review"
+                if t != "math" and tex:
+                    latex = expand_latex_macros(tex)
+                    require(latex, "empty math")
+                    row.update(
+                        latex=latex,
+                        representation="tex_only",
+                        structure_signature=latex_structure_signature(latex),
+                        tex_comparison="tex_only",
                     )
-                    if tex
-                    else "absent",
-                )
+                else:
+                    require(t == "math", "no MathML")
+                    latex = render(e)
+                    require(latex, "empty math")
+                    row.update(
+                        latex=latex,
+                        structure_signature=structure_signature(e),
+                        tex_comparison=(
+                            "match" if comparison_tex(tex) == comparison_tex(latex) else "review"
+                        )
+                        if tex
+                        else "absent",
+                    )
             except (ValueError, IndexError):
                 row["issue"] = "unparseable_formula"
             formulas.append(row)

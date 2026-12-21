@@ -19,7 +19,7 @@ def prove(x, ev):
     )
     for k in ("source_id", "paragraph_id"):
         if k in x:
-            require(x[k] == r[k], "mismatched " + k)
+            require(x[k] == r[k], f"mismatched {k}: set {k}={r[k]!r} to match evidence_anchor {x.get('evidence_anchor')}, got {x[k]!r}")
     return r
 
 
@@ -165,8 +165,11 @@ LATIN = str.maketrans({c: t for c, t in RULES["greek_unicode_map"].items() if le
 def symbol_text(text):
     text = text.translate(LATIN)
     text = re.sub(r"\\[a-zA-Z]+", lambda m: GREEK.get(m[0], m[0]), text)
+    text = re.sub(r"([Δδ])\s+([A-Za-z])", r"\1\2", text)
     text = re.sub(r"\\(?:text|mathrm)\{(\w+)\}", r"\1", text)
-    return re.sub(r"([_^])\{(\w)\}", r"\1\2", unicodedata.normalize("NFKC", text))
+    text = unicodedata.normalize("NFKC", text)
+    text = re.sub(r"\{([A-Za-zα-ωΑ-Ω][A-Za-z0-9]{0,11})\}(?=[_^])", r"\1", text)
+    return re.sub(r"([_^])\{(\w)\}", r"\1\2", text)
 
 
 def contains_symbol(text, symbol):
@@ -259,7 +262,11 @@ def verify(plan, inv):
                 )
                 for k in ("unit", "range"):
                     if x.get(k) and not str(x[k]).startswith("unreported"):
-                        require(quote_in_text(str(x[k]), x["evidence_quote"]), "unsupported " + k)
+                        ok = quote_in_text(str(x[k]), x["evidence_quote"])
+                        if not ok and k == "unit":
+                            from derivation_and_numerical_verifier import unit_in_quote
+                            ok = unit_in_quote(str(x[k]), x["evidence_quote"])
+                        require(ok, "unsupported " + k)
             else:
                 require(x.get("basis"), "inference basis")
         else:

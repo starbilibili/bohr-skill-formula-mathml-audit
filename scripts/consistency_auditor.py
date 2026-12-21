@@ -1,4 +1,5 @@
 from contract_compiler import *
+from contract_compiler import _packed_utf8_bytes
 from formula_corpus_inventory import files, fingerprint
 from formula_reconciler import verify_formula_numbers
 from mathml_and_symbol_verifier import locks
@@ -14,13 +15,28 @@ def refresh_brief(a, inv, candidate, ctx, state, errors):
             inv, v, state, full["uncertainty"], full["limitations"], snippet, errors
         )
         if not brief_fits(s) or overclaim_scan(s) or verify_formula_numbers(s, dict(inv, **v)):
-            return
-        if candidate["partial_required"] and overclaim_scan(s, r"\bcomplete(?:d)?\b|全部完成"):
-            return
+            raise ValueError("brief content gate failed")
+        if (candidate["partial_required"] or errors) and overclaim_scan(s, r"\bcomplete(?:d)?\b|全部完成"):
+            raise ValueError("brief status drift")
         locks(s, inv["missing_branch_detected"])
         write(o / BRIEF, s)
     except Exception:
-        pass
+        snippet_line = "审计状态：" + state
+        try:
+            snippet_line = (ctx.get("snippet") or load(w / "reconciled_formula_audit.json")["snippet"]).splitlines()[0]
+        except Exception:
+            pass
+        gaps = [f"blocking gates: {len(errors)} (see gate_report.json)"] if errors else []
+        s = compile_final_reply_brief(
+            status=state,
+            deliverables=DELIVERABLES,
+            findings=[snippet_line],
+            warnings_or_gaps=gaps,
+            max_chars=1200,
+            max_tokens=320,
+        )
+        if brief_fits(s):
+            write(o / BRIEF, s)
 
 
 def main(a):
@@ -50,6 +66,10 @@ def main(a):
             "result modified",
         )
         require(
+            path.stat().st_size <= RESULT_BYTE_LIMIT and _packed_utf8_bytes(result) <= RESULT_BYTE_LIMIT,
+            "result exceeds 72000 B",
+        )
+        require(
             {p.relative_to(a.input).as_posix(): fingerprint(p) for p in files(a.input)}
             == {x["relative"]: x["sha256"] for x in inv["assets"]},
             "input changed",
@@ -75,8 +95,11 @@ def main(a):
             and core_hash(ctx[SNAP]) == candidate["full"]["core_sha256"],
             "snapshot drift",
         )
-        if INDEX_FULL_REL in ctx:
-            require(load(o / INDEX_FULL_REL) == ctx[INDEX_FULL_REL], "index snapshot drift")
+        if INDEX_FULL_REL in ctx or (o / INDEX_FULL_REL).is_file():
+            require(
+                INDEX_FULL_REL in ctx and load(o / INDEX_FULL_REL) == ctx[INDEX_FULL_REL],
+                "index snapshot drift",
+            )
 
     def g4():
         for k in (MATRIX, AUDIT):
@@ -133,13 +156,14 @@ def main(a):
         errors.append("circuit_breaker_max_retries")
     state = "partial" if errors or candidate["partial_required"] else "complete"
     if digest(candidate) != mark["candidate"]:
-        # Recover only from the independently reconciled data on a candidate edit.
         try:
             restored, _ = build(inv, reconcile(w), True, {})
             result = restored["result"]
         except Exception:
             result = load(path)
-    write(path, downgrade(result, schema, errors) if errors else result)
+    out_obj = bounded_downgrade(result, schema, errors) if errors else result
+    require(len((dump(out_obj) + "\n").encode("utf-8")) <= RESULT_BYTE_LIMIT, "final result exceeds 72000 B")
+    write(path, out_obj)
     report = dict(
         gates=gates,
         blocking_issues=errors,
